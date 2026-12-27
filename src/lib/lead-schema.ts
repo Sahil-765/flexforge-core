@@ -1,86 +1,103 @@
 import { z } from "zod";
 
-const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.(?:[a-zA-Z]{2,}|xn--[a-zA-Z0-9-]{2,})$/;
-const PHONE_FORMAT_REGEX = /^\+?\(?\d[\d\s().-]*\d$/;
+const EMAIL_LOCAL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
+const DOMAIN_LABEL_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+const TLD_REGEX = /^(?:[a-zA-Z]{2,}|xn--[a-zA-Z0-9-]{2,})$/;
+const DUMMY_MOBILE_NUMBERS = new Set(["9876543210", "6789012345"]);
 
-export function isValidPhoneNumber(value: string): boolean {
-  const trimmed = value.trim();
-  if (!PHONE_FORMAT_REGEX.test(trimmed) || /\(\s*\)/.test(trimmed)) {
-    return false;
-  }
+  export function isValidStandardEmail(value: string): boolean {
+    const trimmed = value.trim();
+      if (!trimmed || trimmed.length > 254 || /\s/.test(trimmed)) {
+        return false;
+      }
 
-  let parenDepth = 0;
-  for (const ch of trimmed) {
-    if (ch === "(") parenDepth += 1;
-    else if (ch === ")") parenDepth -= 1;
-    if (parenDepth < 0 || parenDepth > 1) return false;
-  }
-  if (parenDepth !== 0) {
-    return false;
-  }
+        const parts = trimmed.split("@");
+        if (parts.length !== 2) {
+          return false;
+        }
 
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) {
-    return false;
-  }
+          const [local, domain] = parts;
+          if (
+            !local ||
+            local.length > 64 ||
+            local.startsWith(".") ||
+            local.endsWith(".") ||
+            local.includes("..") ||
+            !EMAIL_LOCAL_REGEX.test(local)
+          ) {
+            return false;
+          }
 
-  // Reject obviously fake repeated digits like 0000000000 or 9999999999
-  if (/^(\d)\1+$/.test(digits)) {
-    return false;
-  }
+            if (!domain || domain.length > 253 || domain.includes("..")) {
+              return false;
+            }
 
-  if (trimmed.startsWith("+91")) {
-    const localDigits = digits.slice(2);
-    if (localDigits.length !== 10 || localDigits.startsWith("0") || /^(\d)\1+$/.test(localDigits)) {
-      return false;
-    }
-  } else if (!trimmed.startsWith("+") && digits.length === 10 && digits.startsWith("0")) {
-    return false;
-  } else if (digits.length > 10 && /^(\d)\1+$/.test(digits.slice(-10))) {
-    return false;
-  }
+              const labels = domain.split(".");
+              if (labels.length < 2) {
+                return false;
+              }
 
-  return true;
-}
+                if (!labels.every((label) => DOMAIN_LABEL_REGEX.test(label))) {
+                  return false;
+                }
 
-export const emailSchema = z
-  .string()
-  .trim()
-  .min(1, "Email address is required.")
-  .max(255, "Email address must be 255 characters or fewer.")
-  .email("Please enter a valid email address.")
-  .refine(
-    (value) => !value.includes("..") && EMAIL_FORMAT_REGEX.test(value),
-    "Please enter a valid email address.",
-  );
+                const tld = labels[labels.length - 1];
+                return TLD_REGEX.test(tld);
+              }
 
-export const phoneSchema = z
-  .string()
-  .trim()
-  .min(1, "Phone number is required.")
-  .max(40, "Phone number must be 40 characters or fewer.")
-  .refine(
-    isValidPhoneNumber,
-    "Please enter a valid phone number (10–15 digits, e.g. +91 98765 43210).",
-  );
+              export function isValidPhoneNumber(value: string): boolean {
+                const trimmed = value.trim();
+                if (!/^[6-9]\d{9}$/.test(trimmed)) {
+                  return false;
+                }
 
-export const leadFormSchema = z.object({
-  full_name: z
-    .string()
-    .trim()
-    .min(2, "Please enter your full name (at least 2 characters).")
-    .max(120, "Full name must be 120 characters or fewer."),
-  email: emailSchema,
-  phone: phoneSchema,
-  message: z.string().trim().max(1000).optional().or(z.literal("")),
-  preferred_plan: z.string().trim().max(120).optional().or(z.literal("")),
-  source: z.string().trim().max(120).optional().or(z.literal("")),
-  utm_source: z.string().trim().max(120).optional().or(z.literal("")),
-  utm_medium: z.string().trim().max(120).optional().or(z.literal("")),
-  utm_campaign: z.string().trim().max(120).optional().or(z.literal("")),
-  page_url: z.string().trim().url().max(2048),
-  referrer: z.string().trim().max(2048).optional().or(z.literal("")),
-  honeypot: z.string().trim().max(0).optional().or(z.literal("")),
-});
+                // Reject repeated identical digits (e.g. 9999999999) and common dummy sequences
+                if (/^(\d)\1{9}$/.test(trimmed) || DUMMY_MOBILE_NUMBERS.has(trimmed)) {
+                  return false;
+                }
 
-export type LeadFormInput = z.infer<typeof leadFormSchema>;
+                return true;
+              }
+
+              export const emailSchema = z
+                .string()
+                .trim()
+                .min(1, "Email address is required.")
+                .max(254, "Email address must be 254 characters or fewer.")
+                .email("Please enter a valid email address.")
+                .refine(
+                  isValidStandardEmail,
+                  "Please enter a valid email address (e.g. name@example.com).",
+                );
+
+              export const phoneSchema = z
+                .string()
+                .trim()
+                .min(1, "Mobile number is required.")
+                .regex(/^\d+$/, "Mobile number must contain only digits (no letters or special characters).")
+                .length(10, "Mobile number must be exactly 10 digits.")
+                .refine(
+                  isValidPhoneNumber,
+                  "Please enter a valid working 10-digit mobile number.",
+                );
+
+              export const leadFormSchema = z.object({
+                full_name: z
+                  .string()
+                  .trim()
+                  .min(2, "Please enter your full name (at least 2 characters).")
+                  .max(120, "Full name must be 120 characters or fewer."),
+                email: emailSchema,
+                phone: phoneSchema,
+                message: z.string().trim().max(1000).optional().or(z.literal("")),
+                preferred_plan: z.string().trim().max(120).optional().or(z.literal("")),
+                source: z.string().trim().max(120).optional().or(z.literal("")),
+                utm_source: z.string().trim().max(120).optional().or(z.literal("")),
+                utm_medium: z.string().trim().max(120).optional().or(z.literal("")),
+                utm_campaign: z.string().trim().max(120).optional().or(z.literal("")),
+                page_url: z.string().trim().url().max(2048),
+                referrer: z.string().trim().max(2048).optional().or(z.literal("")),
+                honeypot: z.string().trim().max(0).optional().or(z.literal("")),
+              });
+
+              export type LeadFormInput = z.infer<typeof leadFormSchema>;

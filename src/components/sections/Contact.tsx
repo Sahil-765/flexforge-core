@@ -86,7 +86,8 @@ export function Contact() {
   const [honeypot, setHoneypot] = useState("");
 
   const updateField = (field: keyof ContactFormState, value: string) => {
-    setFormState((current) => ({ ...current, [field]: value }));
+    const nextValue = field === "phone" ? value.replace(/\D/g, "").slice(0, 10) : value;
+    setFormState((current) => ({ ...current, [field]: nextValue }));
     if (errors[field]) {
       setErrors((current) => ({ ...current, [field]: undefined }));
     }
@@ -274,117 +275,119 @@ export function Contact() {
           </div>
         </div>
 
-          <form onSubmit={submitForm} noValidate className="reveal glass rounded-lg p-8 sm:p-10 self-start">
-            <div className="font-display text-2xl uppercase tracking-wider">Send a Message</div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              We’ll respond with membership details and next steps.
-            </p>
+        <form onSubmit={submitForm} noValidate className="reveal glass rounded-lg p-8 sm:p-10 self-start">
+          <div className="font-display text-2xl uppercase tracking-wider">Send a Message</div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            We’ll respond with membership details and next steps.
+          </p>
 
-            <div className="mt-8 space-y-5">
-              <Field
-                name="full_name"
-                label="Full Name"
-                value={formState.full_name}
-                onChange={(value) => updateField("full_name", value)}
-                onBlur={() => validateField("full_name")}
-                required
-                error={errors.full_name}
-                autoComplete="name"
-              />
-              <Field
-                name="email"
-                label="Email"
-                type="email"
-                value={formState.email}
-                onChange={(value) => updateField("email", value)}
-                onBlur={() => validateField("email")}
-                required
-                error={errors.email}
-                autoComplete="email"
-                placeholder="you@example.com"
-              />
-              <Field
-                name="phone"
-                label="Phone Number"
-                type="tel"
-                inputMode="tel"
-                value={formState.phone}
-                onChange={(value) => updateField("phone", value)}
-                onBlur={() => validateField("phone")}
-                required
-                error={errors.phone}
-                autoComplete="tel"
-                placeholder="+91 98765 43210"
-              />
-              <div>
-                <label
-                  htmlFor="preferred_plan"
-                  className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground"
-                >
-                  Preferred Plan
-                </label>
-                <select
-                  id="preferred_plan"
-                  name="preferred_plan"
-                  value={formState.preferred_plan}
-                  onChange={(event) =>
-                    setFormState((current) => ({ ...current, preferred_plan: event.target.value }))
-                  }
-                  className="mt-2 w-full bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:border-silver transition-colors"
-                >
-                  <option value="">Select a plan</option>
-                  {contactPlanOptions.map((plan) => (
-                    <option key={plan.value} value={plan.value}>
-                      {plan.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="message"
-                  className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground"
-                >
-                  Your Message
-                </label>
-                <Textarea
-                  id="message"
-                  name="message"
-                  rows={4}
-                  value={formState.message}
-                  onChange={(event) =>
-                    setFormState((current) => ({ ...current, message: event.target.value }))
-                  }
-                  className="mt-2 resize-none bg-background/60"
-                  placeholder="I’d like to know about membership plans..."
-                />
-                {errors.message ? (
-                  <p className="mt-2 text-sm text-red-400">{errors.message}</p>
-                ) : null}
-              </div>
-              <input
-                type="text"
-                name="website"
-                value={honeypot}
-                onChange={(event) => setHoneypot(event.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                className="absolute left-[-9999px] h-px w-px opacity-0"
-              />
+          <div className="mt-8 space-y-5">
+            <Field
+              name="full_name"
+              label="Full Name"
+              value={formState.full_name}
+              onChange={(value) => updateField("full_name", value)}
+              onBlur={() => validateField("full_name")}
+              required
+              error={errors.full_name}
+              autoComplete="name"
+            />
+            <Field
+              name="email"
+              label="Email"
+              type="email"
+              value={formState.email}
+              onChange={(value) => updateField("email", value)}
+              onBlur={() => validateField("email")}
+              required
+              error={errors.email}
+              autoComplete="email"
+              maxLength={254}
+              placeholder="you@example.com"
+            />
+            <Field
+              name="phone"
+              label="Mobile Number"
+              type="tel"
+              inputMode="numeric"
+              value={formState.phone}
+              onChange={(value) => updateField("phone", value)}
+              onBlur={() => validateField("phone")}
+              required
+              error={errors.phone}
+              autoComplete="tel-national"
+              maxLength={10}
+              placeholder="10-digit mobile number"
+            />
+            <div>
+              <label
+                htmlFor="preferred_plan"
+                className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground"
+              >
+                Preferred Plan
+              </label>
+              <select
+                id="preferred_plan"
+                name="preferred_plan"
+                value={formState.preferred_plan}
+                onChange={(event) =>
+                  setFormState((current) => ({ ...current, preferred_plan: event.target.value }))
+                }
+                className="mt-2 w-full bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:border-silver transition-colors"
+              >
+                <option value="">Select a plan</option>
+                {contactPlanOptions.map((plan) => (
+                  <option key={plan.value} value={plan.value}>
+                    {plan.label}
+                  </option>
+                ))}
+              </select>
             </div>
+            <div>
+              <label
+                htmlFor="message"
+                className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground"
+              >
+                Your Message
+              </label>
+              <Textarea
+                id="message"
+                name="message"
+                rows={4}
+                value={formState.message}
+                onChange={(event) =>
+                  setFormState((current) => ({ ...current, message: event.target.value }))
+                }
+                className="mt-2 resize-none bg-background/60"
+                placeholder="I’d like to know about membership plans..."
+              />
+              {errors.message ? (
+                <p className="mt-2 text-sm text-red-400">{errors.message}</p>
+              ) : null}
+            </div>
+            <input
+              type="text"
+              name="website"
+              value={honeypot}
+              onChange={(event) => setHoneypot(event.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute left-[-9999px] h-px w-px opacity-0"
+            />
+          </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary mt-8 w-full disabled:opacity-60"
-            >
-              {isSubmitting ? "Sending..." : "Send Enquiry"} <ArrowRight className="h-4 w-4" />
-            </button>
-            {errors.form ? (
-              <p className="mt-4 text-sm text-red-400 text-center">{errors.form}</p>
-            ) : null}
-          </form>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="btn-primary mt-8 w-full disabled:opacity-60"
+          >
+            {isSubmitting ? "Sending..." : "Send Enquiry"} <ArrowRight className="h-4 w-4" />
+          </button>
+          {errors.form ? (
+            <p className="mt-4 text-sm text-red-400 text-center">{errors.form}</p>
+          ) : null}
+        </form>
       </div>
     </section>
   );
@@ -401,6 +404,7 @@ function Field({
   onBlur,
   error,
   autoComplete,
+  maxLength,
   placeholder,
 }: {
   name: keyof ContactFormState;
@@ -413,6 +417,7 @@ function Field({
   onBlur?: () => void;
   error?: string;
   autoComplete?: string;
+  maxLength?: number;
   placeholder?: string;
 }) {
   return (
@@ -433,6 +438,7 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
         autoComplete={autoComplete}
+        maxLength={maxLength}
         placeholder={placeholder}
         aria-invalid={Boolean(error)}
         className="mt-2 bg-background/60"
