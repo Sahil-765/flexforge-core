@@ -307,7 +307,6 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
 
       await ensureAdminsSeeded(supabase);
 
-      const email = body.email.toLowerCase().trim();
       const email = parsedEmail.data.toLowerCase();
       const password = body.password;
 
@@ -489,7 +488,6 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
         return jsonResponse({ ok: false, error: "Missing email or password" }, { status: 400 });
       }
 
-      const newEmail = body.email.toLowerCase().trim();
       const parsedEmail = emailSchema.safeParse(body.email);
       if (!parsedEmail.success) {
         return jsonResponse(
@@ -500,10 +498,6 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
 
       const newEmail = parsedEmail.data.toLowerCase();
       const newPassword = body.password;
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-        return jsonResponse({ ok: false, error: "Invalid email format" }, { status: 400 });
-      }
 
       if (newPassword.length < 6) {
         return jsonResponse(
