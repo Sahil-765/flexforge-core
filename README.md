@@ -181,3 +181,5 @@ Configure these in your server environment (validated by `src/lib/env.ts`):
 - **Placeholder Links**: The Facebook icon link in `Footer.tsx` currently points to `#` (Instagram links to `https://www.instagram.com/muscleflexfc/`).
 - **Admin Cookie Flag**: `/api/admin/login` sets the `Secure` attribute on `admin_session`, so production deployments should run over HTTPS.
 - **Lovable Platform**: Build configuration uses `@lovable.dev/vite-tanstack-config`; see `AGENTS.md` for git history guidelines when syncing with Lovable.
+
+
