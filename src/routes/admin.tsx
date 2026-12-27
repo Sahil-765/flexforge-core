@@ -51,6 +51,7 @@ type Lead = {
 };
 
 type AdminUser = {
+  id: string;
   email: string;
   created_at: string;
 };
@@ -74,7 +75,9 @@ function AdminPage() {
 
   // Admin management state
   const [admins, setAdmins] = useState<AdminUser[]>([]);
+  const [currentAdminEmail, setCurrentAdminEmail] = useState<string | null>(null);
   const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
+  const [deletingAdminId, setDeletingAdminId] = useState<string | null>(null);
   const [isAddAdminOpen, setIsAddAdminOpen] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminPassword, setNewAdminPassword] = useState("");
@@ -109,6 +112,7 @@ function AdminPage() {
       if (res.ok) {
         const data = await res.json();
         setAdmins(data.admins || []);
+        setCurrentAdminEmail(data.currentAdminEmail ?? null);
       }
     } catch (err) {
       console.error("Failed to load admins list", err);
@@ -149,6 +153,7 @@ function AdminPage() {
         toast.success("Successfully logged in.");
         setEmail("");
         setPassword("");
+        setCurrentAdminEmail(data.email ?? null);
         setIsAuthenticated(true);
         checkSession();
       } else {
@@ -168,6 +173,7 @@ function AdminPage() {
       setIsAuthenticated(false);
       setLeads([]);
       setAdmins([]);
+      setCurrentAdminEmail(null);
       toast.success("Logged out successfully.");
     } catch {
       toast.error("Failed to sign out cleanly.");
@@ -275,6 +281,44 @@ function AdminPage() {
       toast.error("Communication error creating admin account.");
     } finally {
       setIsCreatingAdmin(false);
+    }
+  };
+
+  // 7. Delete admin user handler
+  const handleDeleteAdmin = async (adminUser: AdminUser) => {
+    if (currentAdminEmail && adminUser.email.toLowerCase() === currentAdminEmail.toLowerCase()) {
+      toast.error("You cannot remove your own active admin account.");
+      return;
+    }
+
+    if (admins.length <= 1) {
+      toast.error("Cannot remove the last remaining administrator.");
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to remove administrator "${adminUser.email}"?`)) {
+      return;
+    }
+
+    setDeletingAdminId(adminUser.id);
+    try {
+      const res = await fetch("/api/admin/delete-admin", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: adminUser.id, email: adminUser.email }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setAdmins((prev) => prev.filter((item) => item.id !== adminUser.id));
+        toast.success(`Removed administrator ${adminUser.email}.`);
+      } else {
+        toast.error(data.error || "Failed to remove administrator.");
+      }
+    } catch {
+      toast.error("Network error. Unable to remove administrator.");
+    } finally {
+      setDeletingAdminId(null);
     }
   };
 
@@ -446,11 +490,10 @@ function AdminPage() {
         <div className="border-b border-border/60 mb-8 flex gap-6">
           <button
             onClick={() => setActiveTab("leads")}
-            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
-              activeTab === "leads"
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${activeTab === "leads"
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Leads Management
             {activeTab === "leads" && (
@@ -459,11 +502,10 @@ function AdminPage() {
           </button>
           <button
             onClick={() => setActiveTab("admins")}
-            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
-              activeTab === "admins"
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${activeTab === "admins"
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Administrators
             {activeTab === "admins" && (
@@ -550,11 +592,10 @@ function AdminPage() {
                   <button
                     key={tab.id}
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-md text-[10px] tracking-wider uppercase font-medium transition-all ${
-                      statusFilter === tab.id
+                    className={`px-3 py-1.5 rounded-md text-[10px] tracking-wider uppercase font-medium transition-all ${statusFilter === tab.id
                         ? "bg-foreground text-background font-semibold"
                         : "text-muted-foreground hover:text-foreground"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -643,15 +684,14 @@ function AdminPage() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${
-                                  lead.preferred_plan === "annual"
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${lead.preferred_plan === "annual"
                                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                     : lead.preferred_plan === "quarterly"
                                       ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
                                       : lead.preferred_plan === "monthly"
                                         ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
                                         : "bg-muted text-muted-foreground border border-border"
-                                }`}
+                                  }`}
                               >
                                 {lead.preferred_plan || "Unsure"}
                               </span>
@@ -664,13 +704,12 @@ function AdminPage() {
                                 value={lead.status}
                                 disabled={isUpdatingId === lead.id}
                                 onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
-                                className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${
-                                  lead.status === "new"
+                                className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${lead.status === "new"
                                     ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
                                     : lead.status === "contacted"
                                       ? "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
                                       : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                                }`}
+                                  }`}
                               >
                                 <option value="new" className="bg-card text-foreground">
                                   New
@@ -758,26 +797,68 @@ function AdminPage() {
                       <th className="px-6 py-4 font-display text-xs tracking-[0.25em] uppercase text-muted-foreground">
                         Account Created
                       </th>
+                      <th className="px-6 py-4 font-display text-xs tracking-[0.25em] uppercase text-muted-foreground text-right">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
-                    {admins.map((adminUser) => (
-                      <tr key={adminUser.email} className="hover:bg-secondary/15 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap font-medium text-foreground flex items-center gap-2">
-                          <UserCheck className="h-4 w-4 text-silver" />
-                          <span>{adminUser.email}</span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-muted-foreground">
-                          {new Date(adminUser.created_at).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </td>
-                      </tr>
-                    ))}
+                    {admins.map((adminUser) => {
+                      const isCurrentAdmin =
+                        !!currentAdminEmail &&
+                        adminUser.email.toLowerCase() === currentAdminEmail.toLowerCase();
+                      const isLastAdmin = admins.length <= 1;
+                      const disableDelete =
+                        isCurrentAdmin || isLastAdmin || deletingAdminId === adminUser.id;
+
+                      return (
+                        <tr
+                          key={adminUser.id || adminUser.email}
+                          className="hover:bg-secondary/15 transition-colors"
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap font-medium text-foreground">
+                            <div className="flex items-center gap-2">
+                              <UserCheck className="h-4 w-4 text-silver" />
+                              <span>{adminUser.email}</span>
+                              {isCurrentAdmin && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-display uppercase tracking-wider bg-secondary text-silver border border-border">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-muted-foreground">
+                            {new Date(adminUser.created_at).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right">
+                            <button
+                              onClick={() => handleDeleteAdmin(adminUser)}
+                              disabled={disableDelete}
+                              className="p-2 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 rounded-md border border-border hover:border-red-500/20 transition-all disabled:opacity-40 disabled:pointer-events-none"
+                              title={
+                                isCurrentAdmin
+                                  ? "Cannot remove your own active session account"
+                                  : isLastAdmin
+                                    ? "Cannot remove the last remaining administrator"
+                                    : "Remove administrator"
+                              }
+                            >
+                              {deletingAdminId === adminUser.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin text-red-400" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -826,15 +907,14 @@ function AdminPage() {
                   </div>
                   <div className="mt-1">
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${
-                        selectedLead.preferred_plan === "annual"
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${selectedLead.preferred_plan === "annual"
                           ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                           : selectedLead.preferred_plan === "quarterly"
                             ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
                             : selectedLead.preferred_plan === "monthly"
                               ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
                               : "bg-muted text-muted-foreground border border-border"
-                      }`}
+                        }`}
                     >
                       {selectedLead.preferred_plan || "Unsure"}
                     </span>
@@ -951,13 +1031,12 @@ function AdminPage() {
                   value={selectedLead.status}
                   disabled={isUpdatingId === selectedLead.id}
                   onChange={(e) => handleUpdateStatus(selectedLead.id, e.target.value)}
-                  className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${
-                    selectedLead.status === "new"
+                  className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${selectedLead.status === "new"
                       ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
                       : selectedLead.status === "contacted"
                         ? "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
                         : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                  }`}
+                    }`}
                 >
                   <option value="new" className="bg-card text-foreground">
                     New

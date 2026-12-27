@@ -1,6 +1,10 @@
 export const PHONE = "+919326510792";
 export const PHONE_DISPLAY = "+91 93265 10792";
-export const WHATSAPP = "https://wa.me/919326510792";
+export const WHATSAPP_DISPLAY = "+91 84528 89762";
+export const WHATSAPP = "https://wa.me/918452889762";
+export const EMAIL = "muscleflexfc@gmail.com";
+export const INSTAGRAM_HANDLE = "@muscleflexfc";
+export const INSTAGRAM = "https://www.instagram.com/muscleflexfc/";
 export const CONTACT_ENDPOINT = "/api/contact";
 export const ADDRESS =
   "Ground Floor, Shivshakti Hsg Soc, Shop No 22, SK Bole Rd, beside Sahakari Bhandar Mall, Mumbai, Maharashtra 400028";

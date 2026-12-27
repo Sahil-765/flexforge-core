@@ -1,12 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { Phone, MapPin, Clock, ArrowRight } from "lucide-react";
+import { Phone, MapPin, Clock, ArrowRight, MessageCircle, Mail, Instagram } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { leadFormSchema } from "@/lib/lead-schema";
-import { PHONE, PHONE_DISPLAY, ADDRESS, CONTACT_ENDPOINT } from "@/lib/constants";
+import {
+  PHONE,
+  PHONE_DISPLAY,
+  WHATSAPP,
+  WHATSAPP_DISPLAY,
+  EMAIL,
+  INSTAGRAM,
+  INSTAGRAM_HANDLE,
+  ADDRESS,
+  CONTACT_ENDPOINT,
+} from "@/lib/constants";
 
 const contactPlanOptions = [
   { label: "Monthly", value: "monthly" },
@@ -164,6 +174,49 @@ export function Contact() {
                 <div className="mt-1 text-foreground">{PHONE_DISPLAY}</div>
               </div>
             </a>
+            <a
+              href={WHATSAPP}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-start gap-4 group"
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-md border border-border bg-card group-hover:border-silver transition-colors">
+                <MessageCircle className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground">
+                  WhatsApp
+                </div>
+                <div className="mt-1 text-foreground">{WHATSAPP_DISPLAY}</div>
+              </div>
+            </a>
+            <a href={`mailto:${EMAIL}`} className="flex items-start gap-4 group">
+              <span className="grid h-11 w-11 place-items-center rounded-md border border-border bg-card group-hover:border-silver transition-colors">
+                <Mail className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground">
+                  Email
+                </div>
+                <div className="mt-1 text-foreground">{EMAIL}</div>
+              </div>
+            </a>
+            <a
+              href={INSTAGRAM}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-start gap-4 group"
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-md border border-border bg-card group-hover:border-silver transition-colors">
+                <Instagram className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground">
+                  Instagram
+                </div>
+                <div className="mt-1 text-foreground">{INSTAGRAM_HANDLE}</div>
+              </div>
+            </a>
             <div className="flex items-start gap-4">
               <span className="grid h-11 w-11 place-items-center rounded-md border border-border bg-card">
                 <MapPin className="h-4 w-4" />
@@ -184,7 +237,7 @@ export function Contact() {
                   Hours
                 </div>
                 <div className="mt-1 text-foreground">Mon–Sat 5:30 AM – 12:00 AM</div>
-                <div className="text-muted-foreground text-sm">Sun 7:00 AM – 12:00 PM</div>
+                <div className="mt-1 text-foreground">Sun 10:00 AM – 4:00 PM</div>
               </div>
             </div>
           </div>

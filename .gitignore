@@ -16,10 +16,14 @@
 
 # production
 /build
+/dist
 
 # misc
 .DS_Store
 *.pem
+.lovable/
+.tanstack/
+.vite/
 
 # debug
 npm-debug.log*

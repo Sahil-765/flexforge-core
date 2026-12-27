@@ -1,239 +1,183 @@
 # Muscle Flex Fitness Club Web App
 
-A production-ready marketing website and lead capture system for Muscle Flex Fitness Club built with TanStack Start, React 19, TypeScript, Supabase, and Tailwind CSS v4.
+A full-stack marketing website, lead capture system, and administrative portal for **Muscle Flex Fitness Club** (Dadar West, Mumbai), built with TanStack Start, React 19, TypeScript, Supabase, and Tailwind CSS v4.
 
-The app is a server-rendered single-page route (`/`) with section-based navigation, rich UI components, and a contact flow that hands users to WhatsApp.
+The app serves a server-rendered public landing page (`/`) with lead capture and WhatsApp handoff, alongside a session-authenticated Admin Portal (`/admin`) backed by custom TanStack Start server middleware and Supabase.
 
 ## Features
 
-- Brand-focused landing page with sections for Hero, About, Services, Membership, Gallery, Testimonials, FAQ, Contact, and Footer.
-- Responsive top navigation with scroll state and mobile menu toggle.
-- Animated reveal-on-scroll interactions using `IntersectionObserver` (`useReveal` hook).
-- Media-heavy gallery and hero imagery with defensive image fallback behavior.
-- Contact form that validates on the client and submits to a server-side lead capture API.
-- Floating WhatsApp chat button (FAB) available throughout the page.
-- Embedded Google Maps location in the Contact section.
-- SEO metadata and social tags (Open Graph + Twitter metadata).
-- Structured data (`HealthClub` JSON-LD) for search engines.
-- Custom 404 page and robust SSR/runtime error boundaries.
+### Public Landing Page (`/`)
+
+- **Responsive Sticky Navigation (`Nav`)**: Scroll-aware frosted-glass header with brand logo, smooth section anchor links (`Home`, `About`, `Membership`, `Services`, `Gallery`, `Testimonials`, `FAQ`, `Contact`), a direct link to the `/admin` portal, click-to-call button, and an animated mobile menu drawer.
+- **Hero Section (`Hero`)**: Full-screen hero banner with gym photography, headline, Dadar West location tag, `Join Today` and `Call Now` CTAs, and animated scroll indicator.
+- **Club Highlights (`Stats`)**: 4-column metrics strip (`100% Modern Equipment`, `Pro Coaching`, `8+ Programs`, `★★★★★ Satisfaction`).
+- **About Section (`About`)**: Club overview, cardio zone imagery with glass overlay card, and key facility highlights (pro-grade strength equipment, personalised coaching, functional & cardio zones, clean changing & sauna rooms).
+- **Training Programs (`Services`)**: 6-card service showcase covering Strength Training, Weight Loss Programs, Muscle Building, Cardio Fitness, Personal Training, and Functional Fitness.
+- **Membership Plans (`Membership`)**: 3 membership tiers (`Monthly`, featured `Quarterly`, and `Annual`) with plan features and enquiry CTAs linking to the contact form.
+- **Facility Gallery (`Gallery`)**: Asymmetric responsive photo grid displaying strength equipment, cardio room, barbell, dumbbells, battle ropes, changing room, and sauna room with hover zoom and caption overlays.
+- **Member Testimonials (`Testimonials`)**: 5-star member review cards.
+- **Interactive FAQ (`FAQ`)**: Expandable accordion covering club location, beginner guidance, membership plans, personal training, and operating hours.
+- **Contact & Lead Capture (`Contact`)**:
+  - Click-to-call phone link, WhatsApp chat link (`+91 84528 89762`), email (`muscleflexfc@gmail.com`), Instagram (`@muscleflexfc`), street address, operating hours (`Mon–Sat 5:30 AM – 12:00 AM`, `Sun 10:00 AM – 4:00 PM`), and an embedded Google Maps `iframe`.
+  - Enquiry form (`full_name`, `email`, `phone`, `preferred_plan`, `message`) with shared Zod validation (`leadFormSchema`), inline field errors, loading states, and Sonner toast feedback.
+  - Hidden honeypot field (`website` / `honeypot`) for spam protection.
+  - Automatic capture of attribution metadata (`source`, `page_url`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`).
+- **Footer & Floating WhatsApp (`Footer`, `FloatingWhatsApp`)**: Multi-column footer with brand logo fallback SVG, quick links, contact details, hours, social links, and a persistent floating WhatsApp chat button.
+- **Scroll Reveal & Defensive Media**: `IntersectionObserver`-driven `.reveal` animations (`useReveal`) and `SafeImage` fallback handling for images.
+- **SEO & Structured Data**: Open Graph tags, Twitter Card metadata, canonical link, `public/robots.txt`, and `HealthClub` JSON-LD schema on `/`.
+
+### Admin Portal (`/admin`)
+
+- **Authenticated Access (`noindex, nofollow`)**: Protected by a sign-in screen backed by encrypted HTTP-only session cookies (`admin_session`).
+- **Leads Control Center (`Leads Management` tab)**:
+  - **Live Analytics Cards**: Real-time counts for Total Submissions, New Leads, In Progress / Contacted, and Archived / Success.
+  - **Search & Status Filtering**: Live search across name, email, phone, and preferred plan, plus status filter tabs (`All Leads`, `New`, `Contacted`, `Archived`).
+  - **Leads Table**: Displays submission timestamp, source, contact details, color-coded preferred plan badge, inline status `<select>` updates, detail inspection trigger, and permanent lead deletion with confirmation.
+  - **Lead Inspection Modal**: Full enquiry view showing lead ID, clickable `mailto:` and `tel:` links, complete user message, acquisition data (lead source, page referrer, enquiry page URL), and UTM parameters (`utm_source`, `utm_medium`, `utm_campaign`), plus inline status updates and delete controls.
+- **Administrator Management (`Administrators` tab)**:
+  - Lists registered admin accounts (`email`, `created_at`) and highlights the currently signed-in account.
+  - **Add New Administrator Modal**: Create additional admin users with email format validation, minimum 6-character password enforcement, and password confirmation.
+  - **Remove Administrator**: Delete other admin accounts with confirmation prompt, while preventing self-removal and deletion of the last remaining administrator.
+
+### Backend & Reliability Features
+
+- **Lead Capture API (`POST /api/contact`)**:
+  - In-memory per-IP rate limiting (5 requests per 60 seconds, returning `429` with `Retry-After`).
+  - JSON parsing, Zod schema validation, whitespace normalization, email lowercasing, and silent honeypot rejection.
+  - Server-side persistence to Supabase `public.leads` using the service role key.
+  - Non-blocking `triggerFutureIntegrations` extensibility hook for future email, SMS, CRM, or webhook notifications.
+- **Admin Auth & Management API (`/api/admin/*`)**:
+  - `POST /api/admin/login`: Verifies credentials against `public.admins` using salted PBKDF2-SHA512 hashes, auto-seeds a default super admin from environment variables if the table is empty, and sets an AES-256-CBC encrypted `HttpOnly; Secure; SameSite=Strict` cookie (24-hour TTL).
+  - `POST /api/admin/logout`: Clears the `admin_session` cookie.
+  - `GET /api/admin/leads`: Fetches all leads ordered by `created_at` descending (requires valid session).
+  - `POST /api/admin/leads/status`: Updates a lead's `status` (requires valid session).
+  - `DELETE /api/admin/leads`: Deletes a lead by `id` (requires valid session).
+  - `GET /api/admin/list-admins`: Lists admin IDs, emails, creation timestamps, and the current session email (requires valid session).
+  - `POST /api/admin/create-admin`: Hashes passwords with PBKDF2-SHA512 and inserts a new admin record, handling duplicate emails (requires valid session).
+  - `DELETE /api/admin/delete-admin`: Removes an administrator by `id` or `email`, preventing self-deletion and removal of the last remaining admin (requires valid session).
+- **Multi-Layer Error Handling**:
+  - Client/route error boundary and custom 404 page in `src/routes/__root.tsx` with optional Lovable error reporting (`window.__lovableEvents`).
+  - Request middleware error boundary in `src/start.ts` rendering a fallback HTML error page (`src/lib/error-page.ts`).
+  - Catastrophic SSR error normalization in `src/server.ts` + `src/lib/error-capture.ts` to replace h3 swallowed 500 JSON responses with a user-friendly HTML page.
 
 ## Architecture
 
 ### High-level
 
-- Framework: TanStack Start (full-stack React app framework).
-- Rendering: SSR-capable app shell with route-based rendering.
-- Routing: File-based routing from `src/routes`.
-- State: Local React state for UI interactions; TanStack Query client is provisioned globally.
-- Styling: Tailwind CSS v4 + custom design tokens and utility classes in `src/styles.css`.
+- **Framework**: TanStack Start (full-stack React SSR + server request middleware).
+- **Routing**: File-based routing in `src/routes` (`/` and `/admin`).
+- **State & Data**: Local React state for section UI and admin dashboard interactions; TanStack Query client provisioned globally in `src/router.tsx`.
+- **Styling**: Tailwind CSS v4 with custom dark/charcoal/metallic-silver theme tokens, `.glass` surfaces, `.text-metal` gradients, and `.reveal` transitions in `src/styles.css`.
 
 ### Runtime flow
 
 ```mermaid
 flowchart TD
-  A[Browser Request] --> B[TanStack Start Server Entry]
-  B --> C[src/server.ts wrapper]
-  C --> D[src/start.ts middleware]
-  D --> E[Route resolution via routeTree]
-  E --> F[Root shell in src/routes/__root.tsx]
-  F --> G[Index page src/routes/index.tsx]
-  G --> H[Client hydration + UI interactions]
+  A[Browser Request] --> B[src/server.ts Wrapper]
+  B --> C[src/start.ts Middleware]
+  C -->|/api/contact| D[Rate Limit, Zod Validation & Supabase Insert]
+  C -->|/api/admin/*| E[Session Auth, Lead CRUD & Admin Management]
+  C -->|Page Requests| F[TanStack Router via routeTree]
+  F --> G[Root Shell src/routes/__root.tsx]
+  G --> H[Home Page src/routes/index.tsx]
+  G --> I[Admin Portal src/routes/admin.tsx]
 
-  C --> I[SSR catastrophic error normalization]
-  D --> J[Request-level error middleware]
-  F --> K[Root React error boundary + Lovable reporting]
+  B --> J[SSR Catastrophic Error Normalization]
+  C --> K[Request-Level Error Middleware]
+  G --> L[Root React Error Boundary + Lovable Reporting]
 ```
 
 ### Folder overview
 
-- `src/routes/__root.tsx`: App shell, global metadata links, not found component, root error boundary.
-- `src/routes/index.tsx`: Main marketing page and all page sections/components.
-- `src/router.tsx`: Router creation and QueryClient context wiring.
-- `src/start.ts`: TanStack Start middleware with server error handling.
+- `src/routes/__root.tsx`: App shell, global head/fonts/metadata, 404 page, root error boundary, and Sonner `Toaster`.
+- `src/routes/index.tsx`: Public landing page (`/`) composing all sections and `HealthClub` JSON-LD metadata.
+- `src/routes/admin.tsx`: Admin Portal (`/admin`) with login view, leads dashboard, lead detail modal, and administrator management.
+- `src/components/sections/*`: Landing page sections (`Nav`, `Hero`, `Stats`, `About`, `Services`, `Membership`, `Gallery`, `Testimonials`, `FAQ`, `Contact`, `Footer`, `FloatingWhatsApp`).
+- `src/components/ui/*`: Reusable Radix/shadcn-style UI primitives plus `SafeImage` (`safe-image.tsx`) and Sonner (`sonner.tsx`).
+- `src/hooks/use-reveal.ts`: `IntersectionObserver` scroll-reveal hook.
+- `src/hooks/use-mobile.tsx`: Mobile viewport detection hook.
+- `src/router.tsx`: Router creation and `QueryClient` context wiring.
+- `src/start.ts`: TanStack Start middleware (`adminMiddleware`, `contactMiddleware`, `errorMiddleware`).
 - `src/server.ts`: Server entry wrapper and SSR catastrophic error normalization.
-- `src/lib/lead-schema.ts`: Shared lead validation schema used by client and server.
-- `src/lib/supabase-server.ts`: Server-only Supabase client using the service role key.
-- `src/lib/error-capture.ts`: Captures global errors/rejections for diagnostics.
-- `src/lib/error-page.ts`: Fallback HTML error page renderer.
-- `src/lib/lovable-error-reporting.ts`: Optional bridge to Lovable error events.
-- `src/styles.css`: Tailwind imports, theme variables, and component utility classes.
-- `src/components/ui/*`: Reusable UI primitives (Radix/shadcn-style components).
+- `src/lib/constants.ts`: Brand contact constants, navigation items, and SVG logo fallback.
+- `src/lib/env.ts`: Zod-validated server environment configuration.
+- `src/lib/lead-schema.ts`: Shared Zod lead validation schema used by client and server.
+- `src/lib/supabase-server.ts`: Server-only Supabase client configured with the service role key.
+- `src/lib/error-capture.ts`: Out-of-band global error/rejection capture for SSR diagnostics.
+- `src/lib/error-page.ts`: Standalone fallback HTML error page renderer.
+- `src/lib/lovable-error-reporting.ts`: Optional bridge to `window.__lovableEvents`.
+- `src/styles.css`: Tailwind v4 imports, custom CSS variables, gradients, and utility classes.
+- `supabase/migrations/20260626_create_leads.sql`: `public.leads` table schema, RLS policies, and indexes.
+- `supabase/migrations/20260626_create_admins.sql`: `public.admins` table schema, RLS policies, and email index.
 
-## Frontend Stack
+## Tech Stack
 
-- React 19 + TypeScript
-- TanStack Start + TanStack Router + TanStack Query
-- Supabase for lead storage
-- Tailwind CSS v4
-- Lucide icons
-- shadcn/Radix-style UI component set
-- Sonner toast system (`src/components/ui/sonner.tsx`)
+- **Frontend**: React 19, TypeScript, TanStack Start, TanStack Router, TanStack Query
+- **Styling & UI**: Tailwind CSS v4, `tw-animate-css`, Radix UI / shadcn-style primitives, Lucide icons, Sonner toasts
+- **Validation**: Zod (client form + server middleware + environment config)
+- **Backend & Database**: TanStack Start server middleware, Node `crypto` (PBKDF2 & AES-256-CBC), Supabase (`@supabase/supabase-js`)
+- **Build & Tooling**: Vite 8, `@lovable.dev/vite-tanstack-config`, Nitro (Cloudflare default target in preset), ESLint, Prettier
 
-## Integrations
+## Database Schema (Supabase)
 
-### 1) Lead capture integration
+SQL migrations are located in `supabase/migrations/`:
 
-- Contact form submits to `POST /api/contact`.
-- Server middleware validates, sanitizes, rate limits, and stores leads in Supabase.
-- The service role key is server-only and never exposed to the browser.
-- Client feedback is handled with loading state, inline field errors, and Sonner toasts.
-
-Required Supabase table fields:
-
-```sql
-create table if not exists public.leads (
-   id uuid primary key default gen_random_uuid(),
-   full_name text not null,
-   email text not null,
-   phone text not null,
-   message text,
-   preferred_plan text,
-   source text,
-   utm_source text,
-   utm_medium text,
-   utm_campaign text,
-   page_url text,
-   referrer text,
-   status text not null default 'new',
-   created_at timestamptz not null default now()
-);
-
-alter table public.leads enable row level security;
-
-create policy "Admins can manage leads"
-on public.leads
-for all
-to authenticated
-using (auth.jwt() ->> 'role' = 'admin')
-with check (auth.jwt() ->> 'role' = 'admin');
-
-create policy "Deny public lead access"
-on public.leads
-for select
-to anon, public
-using (false);
-
-create policy "Deny public lead updates"
-on public.leads
-for update
-to anon, public
-using (false)
-with check (false);
-```
-
-Important:
-
-- Inserts should come only from server-side code using the Supabase service role key.
-- Manage leads initially from the Supabase dashboard.
-- If you want stricter admin control later, add a dedicated admin auth/role model before exposing a custom dashboard.
-
-### 2) WhatsApp click-to-chat integration
-
-- Configured as a deep link (`https://wa.me/...`) in `src/routes/index.tsx`.
-- Also exposed via footer social icon and floating WhatsApp FAB.
-
-Important:
-
-- This is not WhatsApp Business API.
-- No webhook handling, message status callbacks, or bot automation are implemented.
-
-### 2) Google Maps embed integration
-
-- Contact section renders a Google Maps `iframe` embed and sends page/referrer analytics with lead submissions.
-- No map SDK is used at runtime in the current page implementation.
-
-### 3) Google Fonts integration
-
-- Fonts are loaded in root route head via `<link rel="stylesheet" ...>`.
-- Families currently include Bebas Neue, Oswald, and Inter.
-
-### 4) Lovable platform integration
-
-- Build setup uses `@lovable.dev/vite-tanstack-config`.
-- Root error boundary reports errors through `window.__lovableEvents` if present.
-- Repository includes `AGENTS.md` guidance related to Lovable history safety.
-
-### 5) SEO + structured data
-
-- Open Graph and Twitter metadata set in route heads.
-- JSON-LD schema (`HealthClub`) included on the home page.
-
-## Backend and Server Information
-
-Although this project is mostly a marketing frontend, it has backend runtime behavior through TanStack Start SSR.
-
-### Server runtime
-
-- Entry point is wrapped by `src/server.ts`.
-- Custom handling detects certain catastrophic SSR responses and replaces them with a friendly error page.
-- `src/start.ts` adds request middleware to catch server-side failures and return controlled HTML error output.
-
-### Error handling layers
-
-- Client/route boundary: `errorComponent` in `src/routes/__root.tsx`.
-- Request middleware boundary: `src/start.ts`.
-- SSR catastrophic response normalization: `src/server.ts` + `src/lib/error-capture.ts`.
-
-### Current backend capabilities
-
-- SSR rendering and middleware execution.
-- No custom API routes implemented yet.
-- No database configured.
-- No authentication/authorization configured.
-- No queueing, caching, or background workers configured.
-
-### Deployment notes
-
-- Vite config is delegated to Lovable TanStack config.
-- Comments in `vite.config.ts` indicate Nitro build support with Cloudflare as default target in that preset.
-
-## Scripts
-
-- `npm run dev`: Start local development server.
-- `npm run build`: Build client and SSR bundles.
-- `npm run build:dev`: Build in development mode.
-- `npm run preview`: Preview production build.
-- `npm run lint`: Run ESLint.
-- `npm run format`: Run Prettier formatting.
+1. **`public.leads`** (`supabase/migrations/20260626_create_leads.sql`):
+   - Columns: `id` (uuid PK), `full_name`, `email`, `phone`, `message`, `preferred_plan`, `source`, `utm_source`, `utm_medium`, `utm_campaign`, `page_url`, `referrer`, `status` (default `'new'`), `created_at`.
+   - RLS enabled: `anon`/`public` select, insert, and update are denied; `authenticated` users with JWT `role = 'admin'` have full access. Server routes bypass RLS safely using the server-only `SUPABASE_SERVICE_ROLE_KEY`.
+2. **`public.admins`** (`supabase/migrations/20260626_create_admins.sql`):
+   - Columns: `id` (uuid PK), `email` (unique), `password_hash`, `created_at`.
+   - RLS enabled: `anon`/`public` access is denied; `authenticated` admins are permitted.
 
 ## Environment Variables
 
-Set these in your server environment:
+Configure these in your server environment (validated by `src/lib/env.ts`):
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
+| Variable                    | Required | Default                 | Description                                                                                  |
+| --------------------------- | -------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | Yes      | —                       | Supabase project URL                                                                         |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes      | —                       | Server-only Supabase service role key (also used to derive the admin session encryption key) |
+| `ADMIN_EMAIL`               | No       | `admin@muscleflex.club` | Initial super admin email seeded when `public.admins` is empty                               |
+| `ADMIN_PASSWORD`            | No       | `flexforge-admin-2026`  | Initial super admin password (min 6 chars; override in production)                           |
+
+## Scripts
+
+- `npm run dev`: Start local development server (`vite dev`).
+- `npm run build`: Build client and SSR bundles (`vite build`).
+- `npm run build:dev`: Build in development mode (`vite build --mode development`).
+- `npm run preview`: Preview production build (`vite preview`).
+- `npm run lint`: Run ESLint (`eslint .`).
+- `npm run format`: Run Prettier formatting (`prettier --write .`).
 
 ## Local Setup
 
 1. Install dependencies:
 
-   `npm install`
+   ```bash
+   npm install
+   ```
 
-2. Start dev server:
+2. Apply the SQL migrations in `supabase/migrations/` to your Supabase project (`20260626_create_leads.sql` and `20260626_create_admins.sql`).
 
-   `npm run dev`
+3. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (and optionally `ADMIN_EMAIL` and `ADMIN_PASSWORD`) in your environment.
 
-3. Build for production:
+4. Start the development server:
 
-   `npm run build`
+   ```bash
+   npm run dev
+   ```
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required for lead capture.
+5. Build for production:
 
-## Dependency Notes
+   ```bash
+   npm run build
+   ```
 
-- `leaflet`, `react-leaflet`, and `@types/leaflet` are present in dependencies.
-- The current home page uses a Google Maps iframe, not Leaflet components.
+## Dependency & Implementation Notes
 
-## Known Functional Limits
-
-- Contact form now submits to the server and stores leads in Supabase.
-- Social links for Instagram/Facebook are placeholders (`#`) in the footer.
-- Pricing is not embedded as fixed values; plans prompt users to enquire.
-
-## Suggested Next Backend Enhancements
-
-- Add `/api/contact` endpoint for lead capture to DB/CRM.
-- Store enquiries with timestamp/source and optional consent metadata.
-- Add automated notifications (email/SMS/WhatsApp Business API) from server side.
-- Add admin dashboard for lead management.
-- Add analytics event tracking for CTA clicks and section engagement.
+- **Map Embed**: `leaflet`, `react-leaflet`, and `@types/leaflet` are installed in `package.json`, while the Contact section currently uses a Google Maps `iframe` embed.
+- **WhatsApp Integration**: Configured as a click-to-chat deep link (`https://wa.me/918452889762`, `+91 84528 89762`) in the Contact section, Footer, and floating FAB (not the WhatsApp Business API).
+- **Rate Limiting**: `POST /api/contact` uses an in-memory `Map` per server instance (5 requests/minute/IP).
+- **Placeholder Links**: The Facebook icon link in `Footer.tsx` currently points to `#` (Instagram links to `https://www.instagram.com/muscleflexfc/`).
+- **Admin Cookie Flag**: `/api/admin/login` sets the `Secure` attribute on `admin_session`, so production deployments should run over HTTPS.
+- **Lovable Platform**: Build configuration uses `@lovable.dev/vite-tanstack-config`; see `AGENTS.md` for git history guidelines when syncing with Lovable.

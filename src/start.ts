@@ -451,7 +451,7 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
     try {
       const { data: adminsList, error } = await supabase
         .from("admins")
-        .select("email, created_at")
+        .select("id, email, created_at")
         .order("created_at", { ascending: true });
 
       if (error) {
@@ -459,7 +459,7 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
         return jsonResponse({ ok: false, error: "Failed to fetch admins list" }, { status: 500 });
       }
 
-      return jsonResponse({ ok: true, admins: adminsList });
+      return jsonResponse({ ok: true, admins: adminsList, currentAdminEmail: session.email });
     } catch (error) {
       console.error("Error listing admins", error);
       return jsonResponse(
@@ -519,6 +519,77 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
       console.error("Error creating admin", error);
       return jsonResponse(
         { ok: false, error: "An unexpected admin creation error occurred" },
+        { status: 500 },
+      );
+    }
+  }
+
+  // 8. DELETE /api/admin/delete-admin
+  if (request.method === "DELETE" && url.pathname === "/api/admin/delete-admin") {
+    try {
+      const body = (await request.json().catch(() => ({}))) as {
+        id?: string;
+        email?: string;
+      };
+      const targetId = typeof body.id === "string" ? body.id.trim() : "";
+      const targetEmail = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
+
+      if (!targetId && !targetEmail) {
+        return jsonResponse({ ok: false, error: "Missing admin ID or email" }, { status: 400 });
+      }
+
+      const { data: adminsList, error: fetchError } = await supabase
+        .from("admins")
+        .select("id, email");
+
+      if (fetchError) {
+        console.error("Failed to verify admins before deletion", fetchError);
+        return jsonResponse(
+          { ok: false, error: "Failed to verify administrator records" },
+          { status: 500 },
+        );
+      }
+
+      if (!adminsList || adminsList.length <= 1) {
+        return jsonResponse(
+          { ok: false, error: "Cannot remove the last remaining administrator" },
+          { status: 400 },
+        );
+      }
+
+      const targetAdmin = adminsList.find((admin) =>
+        targetId ? admin.id === targetId : admin.email.toLowerCase() === targetEmail,
+      );
+
+      if (!targetAdmin) {
+        return jsonResponse({ ok: false, error: "Administrator not found" }, { status: 404 });
+      }
+
+      if (targetAdmin.email.toLowerCase() === session.email.toLowerCase()) {
+        return jsonResponse(
+          { ok: false, error: "You cannot remove your own active admin account" },
+          { status: 400 },
+        );
+      }
+
+      const { error: deleteError } = await supabase
+        .from("admins")
+        .delete()
+        .eq("id", targetAdmin.id);
+
+      if (deleteError) {
+        console.error("Failed to delete admin", deleteError);
+        return jsonResponse(
+          { ok: false, error: "Failed to remove administrator" },
+          { status: 500 },
+        );
+      }
+
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error("Error deleting admin", error);
+      return jsonResponse(
+        { ok: false, error: "An unexpected admin deletion error occurred" },
         { status: 500 },
       );
     }

@@ -20,7 +20,7 @@ const FAQS = [
   },
   {
     q: "What are your timings?",
-    a: "Mon–Sat: 5:30 AM – 12:00 AM. Sunday: 7:00 AM – 12:00 PM. Holiday timings may vary — please call to confirm.",
+    a: "Mon–Sat: 5:30 AM – 12:00 AM. Sunday: 10:00 AM – 4:00 PM. Holiday timings may vary — please call to confirm.",
   },
 ];
 
