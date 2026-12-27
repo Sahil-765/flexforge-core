@@ -2,7 +2,6 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import crypto from "crypto";
 import { SupabaseClient } from "@supabase/supabase-js";
 
-import { leadFormSchema } from "./lib/lead-schema";
 import { emailSchema, leadFormSchema } from "./lib/lead-schema";
 import { renderErrorPage } from "./lib/error-page";
 import { getSupabaseServiceClient } from "./lib/supabase-server";
