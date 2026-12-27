@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { SupabaseClient } from "@supabase/supabase-js";
 
 import { leadFormSchema } from "./lib/lead-schema";
+import { emailSchema, leadFormSchema } from "./lib/lead-schema";
 import { renderErrorPage } from "./lib/error-page";
 import { getSupabaseServiceClient } from "./lib/supabase-server";
 import { getEnv } from "./lib/env";
@@ -297,9 +298,18 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
         return jsonResponse({ ok: false, error: "Missing email or password" }, { status: 400 });
       }
 
+      const parsedEmail = emailSchema.safeParse(body.email);
+      if (!parsedEmail.success) {
+        return jsonResponse(
+          { ok: false, error: parsedEmail.error.issues[0]?.message ?? "Invalid email format" },
+          { status: 400 },
+        );
+      }
+
       await ensureAdminsSeeded(supabase);
 
       const email = body.email.toLowerCase().trim();
+      const email = parsedEmail.data.toLowerCase();
       const password = body.password;
 
       const { data: admin, error } = await supabase
@@ -481,6 +491,15 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
       }
 
       const newEmail = body.email.toLowerCase().trim();
+      const parsedEmail = emailSchema.safeParse(body.email);
+      if (!parsedEmail.success) {
+        return jsonResponse(
+          { ok: false, error: parsedEmail.error.issues[0]?.message ?? "Invalid email format" },
+          { status: 400 },
+        );
+      }
+
+      const newEmail = parsedEmail.data.toLowerCase();
       const newPassword = body.password;
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {

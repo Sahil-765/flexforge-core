@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useReveal } from "@/hooks/use-reveal";
+import { emailSchema } from "@/lib/lead-schema";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -140,6 +141,12 @@ function AdminPage() {
       return;
     }
 
+    const parsedEmail = emailSchema.safeParse(email);
+    if (!parsedEmail.success) {
+      toast.error(parsedEmail.error.issues[0]?.message ?? "Please enter a valid email address.");
+      return;
+    }
+
     setIsLoggingIn(true);
     try {
       const res = await fetch("/api/admin/login", {
@@ -245,6 +252,12 @@ function AdminPage() {
     e.preventDefault();
     if (!newAdminEmail.trim() || !newAdminPassword.trim()) {
       toast.error("Please enter email and password.");
+      return;
+    }
+
+    const parsedEmail = emailSchema.safeParse(newAdminEmail);
+    if (!parsedEmail.success) {
+      toast.error(parsedEmail.error.issues[0]?.message ?? "Please enter a valid email address.");
       return;
     }
 
