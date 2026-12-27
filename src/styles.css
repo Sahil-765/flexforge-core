@@ -161,7 +161,8 @@
       opacity 0.9s ease-out,
       transform 0.9s ease-out;
   }
-  .reveal.in-view {
+  .reveal.in-view,
+  .reveal[data-reveal="visible"] {
     opacity: 1;
     transform: translateY(0);
   }

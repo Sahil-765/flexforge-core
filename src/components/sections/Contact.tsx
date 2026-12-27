@@ -262,9 +262,11 @@ export function Contact() {
           <div className="reveal mt-10 rounded-lg overflow-hidden border border-border">
             <iframe
               title="Muscle Flex Fitness Club location"
-              src="https://www.google.com/maps?q=Sahakari+Bhandar+Mall+SK+Bole+Rd+Dadar+West+Mumbai&output=embed"
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3772.0130706512186!2d72.8329219!3d19.0191457!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be7cf6bb23878c3%3A0x8834319da17b5038!2sMUSCLE%20FLEX%20FITNESS%20CLUB!5e0!3m2!1sen!2sin!4v1798361419491!5m2!1sen!2sin"
               width="100%"
               height="260"
+              style={{ border: 0 }}
+              allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               className="block w-full"

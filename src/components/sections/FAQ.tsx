@@ -40,32 +40,35 @@ export function FAQ() {
           {FAQS.map((f, i) => {
             const isOpen = open === i;
             return (
-              <div
-                key={i}
-                className={`reveal border rounded-lg overflow-hidden transition-all duration-300 ${
-                  isOpen ? "border-silver/40 bg-card" : "border-border bg-card/40"
-                }`}
-              >
-                <button
-                  onClick={() => setOpen(isOpen ? null : i)}
-                  className="w-full flex items-center justify-between gap-6 p-6 text-left"
-                >
-                  <span className="font-display text-base sm:text-lg tracking-wider uppercase">
-                    {f.q}
-                  </span>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-silver transition-transform duration-300 ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+              <div key={i} className="reveal">
                 <div
-                  className={`grid transition-all duration-500 ${
-                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                  className={`border rounded-lg overflow-hidden transition-all duration-300 ${
+                    isOpen ? "border-silver/40 bg-card" : "border-border bg-card/40"
                   }`}
                 >
-                  <div className="overflow-hidden">
-                    <p className="px-6 pb-6 text-muted-foreground leading-relaxed">{f.a}</p>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : i)}
+                    className="w-full flex items-center justify-between gap-6 p-6 text-left"
+                  >
+                    <span className="font-display text-base sm:text-lg tracking-wider uppercase">
+                      {f.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-silver transition-transform duration-300 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  <div
+                    className={`grid transition-all duration-500 ${
+                      isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="px-6 pb-6 text-muted-foreground leading-relaxed">{f.a}</p>
+                    </div>
                   </div>
                 </div>
               </div>
