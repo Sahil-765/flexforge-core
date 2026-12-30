@@ -3,10 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { Phone, Menu, X } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { NAV, PHONE } from "@/lib/constants";
+import { getActiveFestiveMode } from "@/lib/festive/festive-config";
+import { SantaHatIcon } from "@/components/festive/FestiveOffer";
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const festiveMode = getActiveFestiveMode();
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
@@ -25,13 +28,18 @@ export function Nav() {
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 flex items-center justify-between gap-6">
         <a href="#home" className="flex items-center gap-3 shrink-0">
-          <img
-            src={logo}
-            alt="Muscle Flex Fitness Club"
-            className="h-11 w-11 rounded-full ring-1 ring-silver/30"
-            width={44}
-            height={44}
-          />
+          <div className="relative shrink-0">
+            <img
+              src={logo}
+              alt="Muscle Flex Fitness Club"
+              className="h-11 w-11 rounded-full ring-1 ring-silver/30"
+              width={44}
+              height={44}
+            />
+            {festiveMode !== "none" && (
+              <SantaHatIcon className="pointer-events-none absolute -top-3.5 -right-2.5 h-6 w-6 rotate-[18deg] drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]" />
+            )}
+          </div>
           <div className="hidden sm:block leading-tight">
             <div className="font-display text-lg tracking-[0.18em] text-foreground">
               MUSCLE FLEX
@@ -42,7 +50,7 @@ export function Nav() {
           </div>
         </a>
 
-        <nav className="hidden lg:flex items-center gap-8">
+        <nav className="hidden xl:flex items-center gap-6 2xl:gap-7">
           {NAV.map((n) => (
             <a
               key={n.id}
@@ -67,7 +75,7 @@ export function Nav() {
           </a>
           <button
             onClick={() => setOpen((v) => !v)}
-            className="lg:hidden p-2 rounded-md border border-border text-foreground"
+            className="xl:hidden p-2 rounded-md border border-border text-foreground"
             aria-label="Toggle menu"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -75,13 +83,15 @@ export function Nav() {
         </div>
       </div>
 
-      {/* mobile menu */}
+      {/* mobile / tablet menu */}
       <div
-        className={`lg:hidden overflow-hidden transition-all duration-500 ${
-          open ? "max-h-150 opacity-100" : "max-h-0 opacity-0"
+        className={`xl:hidden transition-all duration-500 ${
+          open
+            ? "max-h-[calc(100dvh-5.5rem)] opacity-100 overflow-y-auto"
+            : "max-h-0 opacity-0 overflow-hidden"
         }`}
       >
-        <div className="mx-5 mt-4 glass rounded-xl p-6 flex flex-col gap-4">
+        <div className="mx-4 sm:mx-5 mt-3 mb-2 glass rounded-xl p-5 flex flex-col gap-3">
           {NAV.map((n) => (
             <a
               key={n.id}

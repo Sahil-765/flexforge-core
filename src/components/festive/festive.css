@@ -1,0 +1,98 @@
+.festive-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 35;
+}
+
+.festive-snowflake {
+  position: absolute;
+  top: -10%;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  user-select: none;
+  will-change: transform, opacity;
+  animation-name: festive-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.festive-confetti-piece {
+  position: absolute;
+  top: -10%;
+  border-radius: 2px;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-name: festive-confetti-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.festive-confetti-red {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.35);
+}
+
+.festive-confetti-gold {
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+}
+
+@keyframes festive-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--flake-opacity, 0.55);
+  }
+  50% {
+    transform: translate3d(var(--flake-sway, 18px), 50vh, 0) rotate(140deg);
+  }
+  88% {
+    opacity: var(--flake-opacity, 0.55);
+  }
+  100% {
+    transform: translate3d(calc(var(--flake-sway, 18px) * -0.6), 112vh, 0) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+@keyframes festive-confetti-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--confetti-opacity, 0.55);
+  }
+  50% {
+    transform: translate3d(var(--confetti-sway, 22px), 52vh, 0) rotate(220deg) scale(0.95);
+  }
+  90% {
+    opacity: var(--confetti-opacity, 0.55);
+  }
+  100% {
+    transform: translate3d(calc(var(--confetti-sway, 22px) * -0.7), 112vh, 0) rotate(480deg)
+      scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Keep particle density lighter on small mobile screens */
+@media (max-width: 640px) {
+  .festive-snowflake:nth-child(n + 12),
+  .festive-confetti-piece:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-overlay,
+  .festive-snowflake,
+  .festive-confetti-piece {
+    display: none !important;
+    animation: none !important;
+  }
+}

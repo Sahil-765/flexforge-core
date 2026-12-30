@@ -19,10 +19,15 @@ import {
   X,
   Mail,
   UserCheck,
+  Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useReveal } from "@/hooks/use-reveal";
 import { emailSchema } from "@/lib/lead-schema";
+import { AdminOffersManager } from "@/components/offers/AdminOffersManager";
+import { AdminGalleryManager } from "@/components/gallery/AdminGalleryManager";
+import { formatOfferRewardLabel } from "@/lib/offers/offer-utils";
+import type { Offer } from "@/lib/offers/offer-schema";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -49,6 +54,11 @@ type Lead = {
   referrer: string | null;
   status: string;
   created_at: string;
+  offer_id?: string | null;
+  offer?: Pick<
+    Offer,
+    "id" | "title" | "category" | "discount_type" | "discount_value" | "benefit_description"
+  > | null;
 };
 
 type AdminUser = {
@@ -63,7 +73,9 @@ function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [activeTab, setActiveTab] = useState<"leads" | "admins">("leads");
+  const [activeTab, setActiveTab] = useState<"leads" | "offers" | "gallery" | "admins">("leads");
+  const [offersRefreshSignal, setOffersRefreshSignal] = useState(0);
+  const [galleryRefreshSignal, setGalleryRefreshSignal] = useState(0);
 
   // Leads state
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -477,6 +489,8 @@ function AdminPage() {
             <button
               onClick={() => {
                 if (activeTab === "leads") checkSession();
+                else if (activeTab === "offers") setOffersRefreshSignal((n) => n + 1);
+                else if (activeTab === "gallery") setGalleryRefreshSignal((n) => n + 1);
                 else fetchAdminsList();
               }}
               disabled={isLoadingLeads || isLoadingAdmins}
@@ -500,13 +514,14 @@ function AdminPage() {
       {/* Main Container */}
       <main className="flex-1 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 w-full">
         {/* Navigation Tabs */}
-        <div className="border-b border-border/60 mb-8 flex gap-6">
+        <div className="border-b border-border/60 mb-8 flex flex-wrap gap-6">
           <button
             onClick={() => setActiveTab("leads")}
-            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${activeTab === "leads"
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
+              activeTab === "leads"
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
-              }`}
+            }`}
           >
             Leads Management
             {activeTab === "leads" && (
@@ -514,11 +529,38 @@ function AdminPage() {
             )}
           </button>
           <button
-            onClick={() => setActiveTab("admins")}
-            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${activeTab === "admins"
+            onClick={() => setActiveTab("offers")}
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
+              activeTab === "offers"
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground"
-              }`}
+            }`}
+          >
+            Offers Management
+            {activeTab === "offers" && (
+              <span className="absolute left-0 bottom-0 w-full h-0.5 bg-silver" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("gallery")}
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
+              activeTab === "gallery"
+                ? "text-foreground font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Photo Gallery
+            {activeTab === "gallery" && (
+              <span className="absolute left-0 bottom-0 w-full h-0.5 bg-silver" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("admins")}
+            className={`font-display text-sm tracking-[0.2em] uppercase pb-3 transition-colors relative ${
+              activeTab === "admins"
+                ? "text-foreground font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
             Administrators
             {activeTab === "admins" && (
@@ -605,10 +647,11 @@ function AdminPage() {
                   <button
                     key={tab.id}
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-md text-[10px] tracking-wider uppercase font-medium transition-all ${statusFilter === tab.id
+                    className={`px-3 py-1.5 rounded-md text-[10px] tracking-wider uppercase font-medium transition-all ${
+                      statusFilter === tab.id
                         ? "bg-foreground text-background font-semibold"
                         : "text-muted-foreground hover:text-foreground"
-                      }`}
+                    }`}
                   >
                     {tab.label}
                   </button>
@@ -696,18 +739,36 @@ function AdminPage() {
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${lead.preferred_plan === "annual"
-                                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                    : lead.preferred_plan === "quarterly"
-                                      ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
-                                      : lead.preferred_plan === "monthly"
-                                        ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                                        : "bg-muted text-muted-foreground border border-border"
+                              <div className="flex flex-col items-start gap-1.5">
+                                <span
+                                  className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${
+                                    lead.preferred_plan === "annual" ||
+                                    lead.preferred_plan === "12-months"
+                                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                      : lead.preferred_plan === "6-months"
+                                        ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                        : lead.preferred_plan === "quarterly" ||
+                                            lead.preferred_plan === "3-months"
+                                          ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
+                                          : lead.preferred_plan === "monthly" ||
+                                              lead.preferred_plan === "1-month"
+                                            ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                                            : "bg-muted text-muted-foreground border border-border"
                                   }`}
-                              >
-                                {lead.preferred_plan || "Unsure"}
-                              </span>
+                                >
+                                  {lead.preferred_plan || "Unsure"}
+                                </span>
+                                {lead.offer ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-display uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-400/25">
+                                    <Tag className="h-2.5 w-2.5" />
+                                    {lead.offer.title}
+                                  </span>
+                                ) : lead.offer_id ? (
+                                  <span className="text-[10px] text-muted-foreground">
+                                    Offer ID: {lead.offer_id.slice(0, 8)}…
+                                  </span>
+                                ) : null}
+                              </div>
                             </td>
                             <td
                               className="px-6 py-4 whitespace-nowrap"
@@ -717,12 +778,13 @@ function AdminPage() {
                                 value={lead.status}
                                 disabled={isUpdatingId === lead.id}
                                 onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
-                                className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${lead.status === "new"
+                                className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${
+                                  lead.status === "new"
                                     ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
                                     : lead.status === "contacted"
                                       ? "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
                                       : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                                  }`}
+                                }`}
                               >
                                 <option value="new" className="bg-card text-foreground">
                                   New
@@ -772,7 +834,13 @@ function AdminPage() {
           </>
         )}
 
-        {/* TAB 2: ADMINISTRATORS VIEW */}
+        {/* TAB 2: OFFERS MANAGEMENT VIEW */}
+        {activeTab === "offers" && <AdminOffersManager refreshSignal={offersRefreshSignal} />}
+
+        {/* TAB 3: PHOTO GALLERY MANAGEMENT VIEW */}
+        {activeTab === "gallery" && <AdminGalleryManager refreshSignal={galleryRefreshSignal} />}
+
+        {/* TAB 4: ADMINISTRATORS VIEW */}
         {activeTab === "admins" && (
           <section className="glass rounded-xl border border-border overflow-hidden shadow-lg animate-in fade-in duration-300">
             <div className="px-6 py-5 border-b border-border bg-secondary/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -920,14 +988,20 @@ function AdminPage() {
                   </div>
                   <div className="mt-1">
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${selectedLead.preferred_plan === "annual"
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-display font-semibold uppercase tracking-wider ${
+                        selectedLead.preferred_plan === "annual" ||
+                        selectedLead.preferred_plan === "12-months"
                           ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                          : selectedLead.preferred_plan === "quarterly"
-                            ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
-                            : selectedLead.preferred_plan === "monthly"
-                              ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                              : "bg-muted text-muted-foreground border border-border"
-                        }`}
+                          : selectedLead.preferred_plan === "6-months"
+                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                            : selectedLead.preferred_plan === "quarterly" ||
+                                selectedLead.preferred_plan === "3-months"
+                              ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
+                              : selectedLead.preferred_plan === "monthly" ||
+                                  selectedLead.preferred_plan === "1-month"
+                                ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                                : "bg-muted text-muted-foreground border border-border"
+                      }`}
                     >
                       {selectedLead.preferred_plan || "Unsure"}
                     </span>
@@ -955,6 +1029,26 @@ function AdminPage() {
                     {selectedLead.phone} <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
+                {(selectedLead.offer || selectedLead.offer_id) && (
+                  <div className="sm:col-span-2">
+                    <div className="text-xs text-muted-foreground tracking-wider uppercase font-medium">
+                      Claimed Promotional Offer
+                    </div>
+                    {selectedLead.offer ? (
+                      <div className="mt-1.5 inline-flex flex-wrap items-center gap-2 rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                        <Tag className="h-3.5 w-3.5 text-amber-300" />
+                        <span className="font-semibold">{selectedLead.offer.title}</span>
+                        <span className="text-amber-300/80">
+                          ({formatOfferRewardLabel(selectedLead.offer)})
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Offer ID: {selectedLead.offer_id}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Message */}
@@ -1044,12 +1138,13 @@ function AdminPage() {
                   value={selectedLead.status}
                   disabled={isUpdatingId === selectedLead.id}
                   onChange={(e) => handleUpdateStatus(selectedLead.id, e.target.value)}
-                  className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${selectedLead.status === "new"
+                  className={`text-[10px] font-display rounded-md border px-2.5 py-1.5 font-medium uppercase tracking-wider focus:outline-none ${
+                    selectedLead.status === "new"
                       ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
                       : selectedLead.status === "contacted"
                         ? "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
                         : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                    }`}
+                  }`}
                 >
                   <option value="new" className="bg-card text-foreground">
                     New

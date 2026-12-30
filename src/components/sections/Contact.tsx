@@ -1,11 +1,26 @@
-import { useState, type FormEvent, type HTMLAttributes } from "react";
-import { Phone, MapPin, Clock, ArrowRight, MessageCircle, Mail, Instagram } from "lucide-react";
+import { useRef, useState, type FormEvent, type HTMLAttributes } from "react";
+import {
+  Phone,
+  MapPin,
+  Clock,
+  ArrowRight,
+  MessageCircle,
+  Mail,
+  Instagram,
+  Sparkles,
+  Tag,
+  X,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { leadFormSchema } from "@/lib/lead-schema";
+import { submitEnquiry } from "@/lib/offers/offer-server";
+import type { Offer } from "@/lib/offers/offer-schema";
+import { formatOfferRewardLabel } from "@/lib/offers/offer-utils";
 import {
   PHONE,
   PHONE_DISPLAY,
@@ -15,13 +30,13 @@ import {
   INSTAGRAM,
   INSTAGRAM_HANDLE,
   ADDRESS,
-  CONTACT_ENDPOINT,
 } from "@/lib/constants";
 
 const contactPlanOptions = [
-  { label: "Monthly", value: "monthly" },
-  { label: "Quarterly", value: "quarterly" },
-  { label: "Annual", value: "annual" },
+  { label: "1 Month (₹3,999)", value: "1-month" },
+  { label: "3 Months (₹8,999)", value: "3-months" },
+  { label: "6 Months (₹13,999)", value: "6-months" },
+  { label: "12 Months (₹21,999)", value: "12-months" },
   { label: "Not sure yet", value: "unsure" },
 ];
 
@@ -79,11 +94,29 @@ function mapFieldErrors(errors: z.ZodIssue[]) {
   return mapped;
 }
 
-export function Contact() {
+export type ContactProps = {
+  offers?: Offer[];
+  selectedOfferId?: string | null;
+  onSelectOfferId?: (offerId: string | null) => void;
+  onOfferInvalidated?: () => void;
+};
+
+export function Contact({
+  offers = [],
+  selectedOfferId = null,
+  onSelectOfferId,
+  onOfferInvalidated,
+}: ContactProps) {
   const [formState, setFormState] = useState<ContactFormState>(getInitialContactState());
   const [errors, setErrors] = useState<ContactErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [honeypot, setHoneypot] = useState("");
+  const [offerAlert, setOfferAlert] = useState<string | null>(null);
+  const submissionLockRef = useRef(false);
+
+  const selectedOffer = selectedOfferId
+    ? (offers.find((offer) => offer.id === selectedOfferId) ?? null)
+    : null;
 
   const updateField = (field: keyof ContactFormState, value: string) => {
     const nextValue = field === "phone" ? value.replace(/\D/g, "").slice(0, 10) : value;
@@ -105,12 +138,17 @@ export function Contact() {
 
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submissionLockRef.current || isSubmitting) return;
+
     setErrors({});
+    setOfferAlert(null);
 
     const analytics = getAnalyticsContext();
+    const activeOfferId = selectedOfferId ?? undefined;
     const parsed = leadFormSchema.safeParse({
       ...formState,
-      source: "website-contact-form",
+      offer_id: activeOfferId,
+      source: activeOfferId ? "website-offer-claim" : "website-contact-form",
       ...analytics,
       honeypot,
     });
@@ -121,27 +159,32 @@ export function Contact() {
       return;
     }
 
+    submissionLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const response = await fetch(CONTACT_ENDPOINT, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      const result = await submitEnquiry({
+        data: {
           ...parsed.data,
-          source: "website-contact-form",
+          offer_id: activeOfferId,
+          source: activeOfferId ? "website-offer-claim" : "website-contact-form",
           ...analytics,
           honeypot,
-        }),
+        },
       });
 
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        fieldErrors?: Record<string, string[] | undefined>;
-      } | null;
+      if (!result.ok) {
+        if (result.offerInvalid) {
+          const message =
+            result.error ??
+            "This offer is no longer active or has expired. Please clear it or choose another.";
+          setOfferAlert(message);
+          onSelectOfferId?.(null);
+          onOfferInvalidated?.();
+          toast.error(message);
+          return;
+        }
 
-      if (!response.ok) {
-        if (response.status === 400 && result?.fieldErrors) {
+        if (result.fieldErrors) {
           const mappedErrors: ContactErrors = {};
           for (const [field, messages] of Object.entries(result.fieldErrors)) {
             if (field in getInitialContactState() && messages?.[0]) {
@@ -150,18 +193,25 @@ export function Contact() {
           }
           setErrors(mappedErrors);
         }
-        throw new Error(result?.error ?? "Unable to submit your enquiry right now.");
+        throw new Error(result.error ?? "Unable to submit your enquiry right now.");
       }
 
-      toast.success("Thanks. Your enquiry has been sent.");
+      toast.success(
+        selectedOffer
+          ? `Thanks! Your enquiry for "${selectedOffer.title}" has been sent.`
+          : "Thanks. Your enquiry has been sent.",
+      );
       setFormState(getInitialContactState());
       setHoneypot("");
+      setOfferAlert(null);
+      onSelectOfferId?.(null);
     } catch (error) {
       console.error(error);
       toast.error(
         error instanceof Error ? error.message : "Something went wrong. Please try again.",
       );
     } finally {
+      submissionLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -275,13 +325,104 @@ export function Contact() {
           </div>
         </div>
 
-        <form onSubmit={submitForm} noValidate className="reveal glass rounded-lg p-8 sm:p-10 self-start">
+        <form
+          onSubmit={submitForm}
+          noValidate
+          className="reveal glass rounded-lg p-8 sm:p-10 self-start"
+        >
           <div className="font-display text-2xl uppercase tracking-wider">Send a Message</div>
           <p className="mt-2 text-sm text-muted-foreground">
             We’ll respond with membership details and next steps.
           </p>
 
           <div className="mt-8 space-y-5">
+            {offerAlert && (
+              <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                <span>{offerAlert}</span>
+              </div>
+            )}
+
+            {selectedOffer && (
+              <div
+                className={`rounded-lg border p-4 flex items-start justify-between gap-3 ${
+                  selectedOffer.category === "festival"
+                    ? "border-amber-400/45 bg-amber-500/10"
+                    : "border-silver/35 bg-secondary/40"
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-display text-[10px] tracking-[0.25em] uppercase text-silver">
+                    {selectedOffer.category === "festival" ? (
+                      <>
+                        <Sparkles className="h-3 w-3 text-amber-300" />
+                        <span className="text-amber-300">Claiming Festival Offer</span>
+                      </>
+                    ) : (
+                      <>
+                        <Tag className="h-3 w-3" />
+                        <span>Claiming Club Offer</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="font-display text-lg uppercase tracking-wide text-foreground">
+                    {selectedOffer.title}
+                  </div>
+                  <div
+                    className={`text-xs font-medium ${
+                      selectedOffer.category === "festival" ? "text-amber-200" : "text-silver"
+                    }`}
+                  >
+                    {formatOfferRewardLabel(selectedOffer)}
+                    {selectedOffer.discount_type !== "benefit" && selectedOffer.benefit_description
+                      ? ` · ${selectedOffer.benefit_description}`
+                      : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfferAlert(null);
+                    onSelectOfferId?.(null);
+                  }}
+                  aria-label="Remove selected offer"
+                  className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground hover:border-silver transition-colors shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {offers.length > 0 && (
+              <div>
+                <label
+                  htmlFor="offer_id"
+                  className="font-display text-xs tracking-[0.3em] uppercase text-muted-foreground"
+                >
+                  Apply Promotional Offer (Optional)
+                </label>
+                <select
+                  id="offer_id"
+                  name="offer_id"
+                  value={selectedOfferId ?? ""}
+                  onChange={(event) => {
+                    setOfferAlert(null);
+                    onSelectOfferId?.(event.target.value || null);
+                  }}
+                  className="mt-2 w-full bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:border-silver transition-colors"
+                >
+                  <option value="" className="bg-card text-foreground">
+                    No promotional offer selected
+                  </option>
+                  {offers.map((offer) => (
+                    <option key={offer.id} value={offer.id} className="bg-card text-foreground">
+                      {offer.title} ({formatOfferRewardLabel(offer)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <Field
               name="full_name"
               label="Full Name"

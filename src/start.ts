@@ -1,30 +1,18 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
-import crypto from "crypto";
 import { SupabaseClient } from "@supabase/supabase-js";
 
-import { emailSchema, leadFormSchema } from "./lib/lead-schema";
+import { emailSchema } from "./lib/lead-schema";
 import { renderErrorPage } from "./lib/error-page";
 import { getSupabaseServiceClient } from "./lib/supabase-server";
 import { getEnv } from "./lib/env";
+import { encryptToken, hashPassword, verifyAdminSession, verifyPassword } from "./lib/admin-auth";
+import { processLeadSubmission } from "./lib/contact-server";
+import {
+  replaceGalleryImageAdmin,
+  uploadGalleryImageAdmin,
+} from "./lib/gallery/gallery-queries.server";
 
 const CONTACT_PATH = "/api/contact";
-
-type ContactBody = {
-  full_name?: string;
-  email?: string;
-  phone?: string;
-  message?: string;
-  preferred_plan?: string;
-  source?: string;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  page_url?: string;
-  referrer?: string;
-  honeypot?: string;
-};
-
-const requestBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function jsonResponse(body: unknown, init?: ResponseInit) {
   return new Response(JSON.stringify(body), {
@@ -36,78 +24,10 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
   });
 }
 
-function getClientIp(request: Request) {
-  return (
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown"
-  );
-}
-
-function rateLimit(request: Request) {
-  const ip = getClientIp(request);
-  const now = Date.now();
-  const windowMs = 60_000;
-  const maxRequests = 5;
-  const current = requestBuckets.get(ip);
-
-  if (!current || current.resetAt <= now) {
-    requestBuckets.set(ip, { count: 1, resetAt: now + windowMs });
-    return null;
-  }
-
-  if (current.count >= maxRequests) {
-    return current.resetAt - now;
-  }
-
-  current.count += 1;
-  requestBuckets.set(ip, current);
-  return null;
-}
-
-function sanitizeBody(body: ContactBody) {
-  const normalize = (value: unknown) =>
-    typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
-
-  return {
-    full_name: normalize(body.full_name),
-    email: normalize(body.email).toLowerCase(),
-    phone: normalize(body.phone),
-    message: normalize(body.message),
-    preferred_plan: normalize(body.preferred_plan),
-    source: normalize(body.source) || "website-contact-form",
-    utm_source: normalize(body.utm_source),
-    utm_medium: normalize(body.utm_medium),
-    utm_campaign: normalize(body.utm_campaign),
-    page_url: normalize(body.page_url),
-    referrer: normalize(body.referrer),
-    honeypot: normalize(body.honeypot),
-  };
-}
-
-// Hook for future post-submission integrations (Email notifications, SMS, CRM sync, etc.)
-async function triggerFutureIntegrations(lead: Record<string, unknown>) {
-  console.log("Future extensibility hook triggered for lead:", lead.email);
-  // Developers can easily plug in their services here:
-  // 1. Email notifications (e.g. Resend, Nodemailer, SendGrid)
-  // 2. SMS notifications (e.g. Twilio, Plivo)
-  // 3. CRM sync (e.g. HubSpot, Salesforce, Zoho)
-  // 4. Slack/Discord/Telegram webhook notifications
-}
-
 const contactMiddleware = createMiddleware().server(async ({ request, next }) => {
   const url = new URL(request.url);
   if (request.method !== "POST" || url.pathname !== CONTACT_PATH) {
     return next();
-  }
-
-  const retryAfter = rateLimit(request);
-  if (retryAfter != null) {
-    return jsonResponse(
-      { ok: false, error: "Too many requests. Please wait a minute and try again." },
-      { status: 429, headers: { "retry-after": String(Math.ceil(retryAfter / 1000)) } },
-    );
   }
 
   let payload: unknown;
@@ -117,83 +37,26 @@ const contactMiddleware = createMiddleware().server(async ({ request, next }) =>
     return jsonResponse({ ok: false, error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const parsed = leadFormSchema.safeParse(payload);
-  if (!parsed.success) {
+  const result = await processLeadSubmission(payload, request);
+  const headers: HeadersInit | undefined =
+    result.retryAfterSeconds != null
+      ? { "retry-after": String(result.retryAfterSeconds) }
+      : undefined;
+
+  if (!result.ok) {
     return jsonResponse(
       {
         ok: false,
-        error: "Please correct the highlighted fields and try again.",
-        fieldErrors: parsed.error.flatten().fieldErrors,
+        error: result.error,
+        fieldErrors: result.fieldErrors,
+        offerInvalid: result.offerInvalid,
       },
-      { status: 400 },
+      { status: result.status, headers },
     );
   }
 
-  const sanitized = sanitizeBody(parsed.data);
-  if (sanitized.honeypot) {
-    return jsonResponse({ ok: true }, { status: 200 });
-  }
-
-  try {
-    const supabase = getSupabaseServiceClient();
-    const { error } = await supabase.from("leads").insert({
-      full_name: sanitized.full_name,
-      email: sanitized.email,
-      phone: sanitized.phone,
-      message: sanitized.message || null,
-      preferred_plan: sanitized.preferred_plan || null,
-      source: sanitized.source,
-      utm_source: sanitized.utm_source || null,
-      utm_medium: sanitized.utm_medium || null,
-      utm_campaign: sanitized.utm_campaign || null,
-      page_url: sanitized.page_url,
-      referrer: sanitized.referrer || null,
-      status: "new",
-      created_at: new Date().toISOString(),
-    });
-
-    if (error) {
-      console.error("Lead insert failed", error);
-      return jsonResponse(
-        { ok: false, error: "We could not save your enquiry right now. Please try again shortly." },
-        { status: 500 },
-      );
-    }
-
-    // Trigger non-blocking future integrations asynchronously
-    triggerFutureIntegrations({
-      ...sanitized,
-      created_at: new Date().toISOString(),
-    }).catch((err) => {
-      console.error("Post-submission integrations failed", err);
-    });
-
-    return jsonResponse({ ok: true }, { status: 201 });
-  } catch (error) {
-    console.error("Unexpected contact handler error", error);
-    return jsonResponse(
-      { ok: false, error: "Something went wrong while submitting your enquiry." },
-      { status: 500 },
-    );
-  }
+  return jsonResponse({ ok: true }, { status: result.status });
 });
-
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, "sha512").toString("hex");
-  return `${salt}:${hash}`;
-}
-
-function verifyPassword(password: string, storedValue: string): boolean {
-  try {
-    const [salt, originalHash] = storedValue.split(":");
-    if (!salt || !originalHash) return false;
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, "sha512").toString("hex");
-    return hash === originalHash;
-  } catch {
-    return false;
-  }
-}
 
 let adminsSeeded = false;
 
@@ -231,50 +94,6 @@ async function ensureAdminsSeeded(supabase: SupabaseClient) {
     }
   } catch (err) {
     console.error("Catastrophic error during admin seeding check", err);
-  }
-}
-
-function encryptToken(payload: string): string {
-  const secret = getEnv().SUPABASE_SERVICE_ROLE_KEY;
-  const key = crypto.scryptSync(secret, "salt", 32);
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
-  let encrypted = cipher.update(payload, "utf8", "hex");
-  encrypted += cipher.final("hex");
-  return `${iv.toString("hex")}.${encrypted}`;
-}
-
-function decryptToken(token: string): string | null {
-  try {
-    const [ivHex, encrypted] = token.split(".");
-    if (!ivHex || !encrypted) return null;
-    const secret = getEnv().SUPABASE_SERVICE_ROLE_KEY;
-    const key = crypto.scryptSync(secret, "salt", 32);
-    const iv = Buffer.from(ivHex, "hex");
-    const decipher = crypto.createDecipheriv("aes-256-cbc", key, iv);
-    let decrypted = decipher.update(encrypted, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-    return decrypted;
-  } catch {
-    return null;
-  }
-}
-
-function verifyAdminSession(request: Request): { email: string } | null {
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(/admin_session=([^;]+)/);
-  if (!match) return null;
-  const token = decodeURIComponent(match[1]);
-  const decrypted = decryptToken(token);
-  if (!decrypted) return null;
-  try {
-    const payload = JSON.parse(decrypted);
-    if (payload.role === "admin" && payload.expiresAt > Date.now()) {
-      return { email: payload.email };
-    }
-    return null;
-  } catch {
-    return null;
   }
 }
 
@@ -391,7 +210,38 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
         );
       }
 
-      return jsonResponse({ ok: true, leads });
+      const offerIds = Array.from(
+        new Set(
+          (leads ?? [])
+            .map((lead) => (lead as { offer_id?: string | null }).offer_id)
+            .filter((id): id is string => typeof id === "string" && id.length > 0),
+        ),
+      );
+
+      let offerMap = new Map<string, Record<string, unknown>>();
+      if (offerIds.length > 0) {
+        const { data: offersData, error: offersError } = await supabase
+          .from("offers")
+          .select("id, title, category, discount_type, discount_value, benefit_description")
+          .in("id", offerIds);
+
+        if (!offersError && offersData) {
+          offerMap = new Map(
+            offersData.map((offer) => [String((offer as { id: string }).id), offer]),
+          );
+        }
+      }
+
+      const enrichedLeads = (leads ?? []).map((lead) => {
+        const offerId = (lead as { offer_id?: string | null }).offer_id ?? null;
+        return {
+          ...lead,
+          offer_id: offerId,
+          offer: offerId ? (offerMap.get(offerId) ?? null) : null,
+        };
+      });
+
+      return jsonResponse({ ok: true, leads: enrichedLeads });
     } catch (error) {
       console.error("Error in leads endpoint", error);
       return jsonResponse(
@@ -603,6 +453,49 @@ const adminMiddleware = createMiddleware().server(async ({ request, next }) => {
       return jsonResponse(
         { ok: false, error: "An unexpected admin deletion error occurred" },
         { status: 500 },
+      );
+    }
+  }
+
+  // 9. POST /api/admin/gallery/upload
+  if (request.method === "POST" && url.pathname === "/api/admin/gallery/upload") {
+    try {
+      const formData = await request.formData();
+      const result = await uploadGalleryImageAdmin(request, formData);
+      if (!result.ok) {
+        return jsonResponse({ ok: false, error: result.error }, { status: result.status });
+      }
+      return jsonResponse(
+        {
+          ok: true,
+          image: result.image,
+          autoHiddenDueToLimit: result.autoHiddenDueToLimit,
+        },
+        { status: 201 },
+      );
+    } catch (error) {
+      console.error("Gallery upload route error", error);
+      return jsonResponse(
+        { ok: false, error: "Failed to parse uploaded image form data" },
+        { status: 400 },
+      );
+    }
+  }
+
+  // 10. POST /api/admin/gallery/replace
+  if (request.method === "POST" && url.pathname === "/api/admin/gallery/replace") {
+    try {
+      const formData = await request.formData();
+      const result = await replaceGalleryImageAdmin(request, formData);
+      if (!result.ok) {
+        return jsonResponse({ ok: false, error: result.error }, { status: result.status });
+      }
+      return jsonResponse({ ok: true, image: result.image }, { status: 200 });
+    } catch (error) {
+      console.error("Gallery replace route error", error);
+      return jsonResponse(
+        { ok: false, error: "Failed to parse replacement image form data" },
+        { status: 400 },
       );
     }
   }
