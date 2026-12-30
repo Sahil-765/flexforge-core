@@ -4,19 +4,19 @@ import { ChevronDown } from "lucide-react";
 const FAQS = [
   {
     q: "Where is Muscle Flex Fitness Club located?",
-    a: "We're at Shop No 22, Shivshakti Hsg Soc, SK Bole Rd, beside Sahakari Bhandar Mall, Dadar West, Mumbai 400028.",
+    a: "We're at Shop No 22, Shivshakti Hsg Soc, Ground Floor, SK Bole Rd, Agar Bazar, beside Sahakari Bhandar Mall, Dadar (West), Mumbai 400028.",
   },
   {
-    q: "Do I need prior experience to join?",
-    a: "Not at all. Whether you're a complete beginner or an experienced lifter, our coaches will guide you with programming that fits your level.",
+    q: "What are the membership plans and additional charges?",
+    a: "Transformation plans are ₹3,999/- (1 Month), ₹8,999/- (3 Months), ₹13,999/- (6 Months), and ₹21,999/- (12 Months). Freezing charges are ₹1,000/- per month and membership transfer charges are ₹2,000/-. Refer 2 people for an annual membership to earn a ₹500 reward.",
   },
   {
-    q: "What are the membership options?",
-    a: "We offer monthly, quarterly and annual plans. Please call or visit us for current pricing and personalised plan suggestions.",
+    q: "Who are your coaches and is personal training available?",
+    a: "Yes — we offer both general coaching and personal training across Morning (Shardul Hariyan, Pratik Sawant, Omkar Shendge) and Evening (Dipesh Chavan, Arinjay Kamble, Aman Jadhav) batches for strength, weight loss, muscle gain, CrossFit and athletic performance.",
   },
   {
-    q: "Do you offer personal training?",
-    a: "Yes. Certified trainers provide one-on-one sessions tailored to strength, fat-loss, muscle building and functional goals.",
+    q: "What facilities and steam room timings are included?",
+    a: "The fully air-conditioned floor includes 15 advance power machines, 6 cardio machines, a 50 kg dumbbell zone, CrossFit/functional area, separate lockers & changing rooms, purified drinking water, free Wi-Fi and 24×7 CCTV. Steam room access is on Fridays for Men and Saturdays for Women.",
   },
   {
     q: "What are your timings?",
@@ -28,11 +28,11 @@ export function FAQ() {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-28">
+    <section id="faq" className="py-20 sm:py-28">
       <div className="mx-auto max-w-4xl px-5 sm:px-8">
-        <div className="text-center mb-14">
-          <div className="reveal section-label mb-6 justify-center">FAQ</div>
-          <h2 className="reveal font-display text-5xl sm:text-6xl uppercase leading-[0.95]">
+        <div className="text-center mb-10 sm:mb-14">
+          <div className="reveal section-label mb-5 sm:mb-6 justify-center">FAQ</div>
+          <h2 className="reveal font-display text-4xl sm:text-5xl lg:text-6xl uppercase leading-[0.95]">
             Questions, <span className="text-metal">answered.</span>
           </h2>
         </div>
@@ -50,9 +50,9 @@ export function FAQ() {
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpen(isOpen ? null : i)}
-                    className="w-full flex items-center justify-between gap-6 p-6 text-left"
+                    className="w-full flex items-center justify-between gap-4 sm:gap-6 p-4 sm:p-6 text-left"
                   >
-                    <span className="font-display text-base sm:text-lg tracking-wider uppercase">
+                    <span className="font-display text-sm sm:text-lg tracking-wider uppercase">
                       {f.q}
                     </span>
                     <ChevronDown
@@ -67,7 +67,9 @@ export function FAQ() {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="px-6 pb-6 text-muted-foreground leading-relaxed">{f.a}</p>
+                      <p className="px-4 sm:px-6 pb-4 sm:pb-6 text-sm sm:text-base text-muted-foreground leading-relaxed">
+                        {f.a}
+                      </p>
                     </div>
                   </div>
                 </div>

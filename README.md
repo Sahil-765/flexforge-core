@@ -14,7 +14,13 @@ The app serves a server-rendered public landing page (`/`) with lead capture and
 - **About Section (`About`)**: Club overview, cardio zone imagery with glass overlay card, and key facility highlights (pro-grade strength equipment, personalised coaching, functional & cardio zones, clean changing & sauna rooms).
 - **Training Programs (`Services`)**: 6-card service showcase covering Strength Training, Weight Loss Programs, Muscle Building, Cardio Fitness, Personal Training, and Functional Fitness.
 - **Membership Plans (`Membership`)**: 3 membership tiers (`Monthly`, featured `Quarterly`, and `Annual`) with plan features and enquiry CTAs linking to the contact form.
-- **Facility Gallery (`Gallery`)**: Asymmetric responsive photo grid displaying strength equipment, cardio room, barbell, dumbbells, battle ropes, changing room, and sauna room with hover zoom and caption overlays.
+- **Offers & Promotions (`OffersSection`, `OfferCard`, `CountdownTimer`, `OfferPopup`)**:
+  - Dedicated `#offers` section rendering all active Supabase-backed offers ordered by configured priority (ties broken by sooner expiry).
+  - Distinct visual styling for `Regular` vs `Festival` promotions, live `Days : Hrs : Min : Sec` countdown timers, IST (`Asia/Kolkata`) expiry display, and an automatic empty state when no offers are active.
+  - Promotional popup (`OfferPopup`) appearing ~1.8s after opening the website for the highest-priority active offer, staying dismissed during that page visit once closed and reappearing on a fresh site visit.
+  - Persistent bottom-left live offer counter (`FloatingOfferCounter`) prioritizing the currently active `Festival` offer (falling back to the active `Regular` offer if none is running), with minimize/expand and quick **Claim Now** actions.
+  - Clicking **Claim Offer** scrolls to the `#contact` enquiry form, preselects the offer, and associates `offer_id` on submission.
+- **Facility Gallery (`Gallery`, `GalleryLightbox`)**: Dynamic Supabase-backed asymmetric bento grid preserving the 4-column layout (capped at a maximum of 8 visible published photos), lazy loading, hover captions, empty state, and a full-screen lightbox with previous/next and keyboard navigation.
 - **Member Testimonials (`Testimonials`)**: 5-star member review cards.
 - **Interactive FAQ (`FAQ`)**: Expandable accordion covering club location, beginner guidance, membership plans, personal training, and operating hours.
 - **Contact & Lead Capture (`Contact`)**:
@@ -34,6 +40,12 @@ The app serves a server-rendered public landing page (`/`) with lead capture and
   - **Search & Status Filtering**: Live search across name, email, phone, and preferred plan, plus status filter tabs (`All Leads`, `New`, `Contacted`, `Archived`).
   - **Leads Table**: Displays submission timestamp, source, contact details, color-coded preferred plan badge, inline status `<select>` updates, detail inspection trigger, and permanent lead deletion with confirmation.
   - **Lead Inspection Modal**: Full enquiry view showing lead ID, clickable `mailto:` and `tel:` links, complete user message, acquisition data (lead source, page referrer, enquiry page URL), and UTM parameters (`utm_source`, `utm_medium`, `utm_campaign`), plus inline status updates and delete controls.
+- **Offers Management (`Offers Management` tab)**:
+  - Create, edit, and delete (with confirmation dialog) `Regular` and `Festival` offers supporting `Percentage`, `Fixed Amount`, and `Custom Benefit` discount types.
+  - Schedule start/expiry timestamps in `Asia/Kolkata` (IST), adjust display priority, toggle enabled/disabled status, view `Active` / `Upcoming` / `Expired` / `Disabled` badges, and preview public offer cards.
+- **Photo Gallery Management (`Photo Gallery` tab)**:
+  - Upload single or multiple images (JPG, JPEG, PNG, WebP, max 5 MB with automatic client-side compression for large images; new uploads default to **Hidden** until published), preview before uploading, track per-file upload progress, and inspect individual upload failures.
+  - Drag-and-drop image reordering (plus arrow controls), individual or bulk Publish/Hide visibility controls, image replacement preserving gallery slot order, metadata editing, live public gallery preview, and bulk actions (Select All, Deselect All, Bulk Publish, Bulk Hide, Bulk Reorder, Bulk Delete with confirmation).
 - **Administrator Management (`Administrators` tab)**:
   - Lists registered admin accounts (`email`, `created_at`) and highlights the currently signed-in account.
   - **Add New Administrator Modal**: Create additional admin users with email format validation, minimum 6-character password enforcement, and password confirmation.
@@ -41,6 +53,9 @@ The app serves a server-rendered public landing page (`/`) with lead capture and
 
 ### Backend & Reliability Features
 
+- **Offers & Enquiry Server Functions (`src/lib/offers/offer-server.ts`)**:
+  - Public functions (`getActiveOffers`, `getFeaturedOffer`, `submitEnquiry`) and admin-protected functions (`getAllOffers`, `createOffer`, `updateOffer`, `deleteOffer`, `toggleOfferStatus`) powered by TanStack Start `createServerFn` and Zod validation.
+  - Server-side offer eligibility checks (`is_enabled`, `now >= start_at`, `now < expires_at`) during both public retrieval and enquiry submission (`offer_id`).
 - **Lead Capture API (`POST /api/contact`)**:
   - In-memory per-IP rate limiting (5 requests per 60 seconds, returning `429` with `Retry-After`).
   - JSON parsing, Zod schema validation, whitespace normalization, email lowercasing, and silent honeypot rejection.
@@ -55,6 +70,8 @@ The app serves a server-rendered public landing page (`/`) with lead capture and
   - `GET /api/admin/list-admins`: Lists admin IDs, emails, creation timestamps, and the current session email (requires valid session).
   - `POST /api/admin/create-admin`: Hashes passwords with PBKDF2-SHA512 and inserts a new admin record, handling duplicate emails (requires valid session).
   - `DELETE /api/admin/delete-admin`: Removes an administrator by `id` or `email`, preventing self-deletion and removal of the last remaining admin (requires valid session).
+  - `POST /api/admin/gallery/upload` & `POST /api/admin/gallery/replace`: Session-authenticated multipart image upload and replacement endpoints storing files in the `muscle-flex-gallery` Supabase Storage bucket and metadata in `public.gallery_images` with rollback cleanup on failure.
+  - Gallery server functions (`src/lib/gallery/gallery-server.ts`): `getPublishedGalleryImages`, `getAllGalleryImages`, `updateGalleryImage`, `toggleGalleryVisibility`, `reorderGalleryImages`, `bulkUpdateGalleryVisibility`, `deleteGalleryImage`, `bulkDeleteGalleryImages`, and `seedDefaultGalleryImages`.
 - **Multi-Layer Error Handling**:
   - Client/route error boundary and custom 404 page in `src/routes/__root.tsx` with optional Lovable error reporting (`window.__lovableEvents`).
   - Request middleware error boundary in `src/start.ts` rendering a fallback HTML error page (`src/lib/error-page.ts`).
@@ -92,6 +109,8 @@ flowchart TD
 - `src/routes/__root.tsx`: App shell, global head/fonts/metadata, 404 page, root error boundary, and Sonner `Toaster`.
 - `src/routes/index.tsx`: Public landing page (`/`) composing all sections and `HealthClub` JSON-LD metadata.
 - `src/routes/admin.tsx`: Admin Portal (`/admin`) with login view, leads dashboard, lead detail modal, and administrator management.
+- `src/components/gallery/*`: Dynamic gallery admin and lightbox components (`AdminGalleryManager`, `GalleryUploadModal`, `GalleryLightbox`).
+- `src/components/offers/*`: Promotional offer UI components (`AdminOffersManager`, `OfferForm`, `OffersSection`, `OfferCard`, `OfferPopup`, `FloatingOfferCounter`, `CountdownTimer`).
 - `src/components/sections/*`: Landing page sections (`Nav`, `Hero`, `Stats`, `About`, `Services`, `Membership`, `Gallery`, `Testimonials`, `FAQ`, `Contact`, `Footer`, `FloatingWhatsApp`).
 - `src/components/ui/*`: Reusable Radix/shadcn-style UI primitives plus `SafeImage` (`safe-image.tsx`) and Sonner (`sonner.tsx`).
 - `src/hooks/use-reveal.ts`: `IntersectionObserver` scroll-reveal hook.
@@ -99,6 +118,10 @@ flowchart TD
 - `src/router.tsx`: Router creation and `QueryClient` context wiring.
 - `src/start.ts`: TanStack Start middleware (`adminMiddleware`, `contactMiddleware`, `errorMiddleware`).
 - `src/server.ts`: Server entry wrapper and SSR catastrophic error normalization.
+- `src/lib/admin-auth.ts`: Server-side PBKDF2 password hashing and AES-256-CBC `admin_session` verification.
+- `src/lib/contact-server.ts`: Shared lead capture validation, rate limiting, and server-side offer eligibility verification.
+- `src/lib/gallery/*`: Gallery Zod schemas (`gallery-schema.ts`), image validation/compression/layout/bulk-reorder utilities (`gallery-utils.ts`), Supabase/Storage queries (`gallery-queries.server.ts`), and TanStack Start server functions (`gallery-server.ts`).
+- `src/lib/offers/*`: Shared offer schemas (`offer-schema.ts`), IST/priority/status helpers (`offer-utils.ts`), Supabase queries (`offer-queries.server.ts`), and TanStack Start server functions (`offer-server.ts`).
 - `src/lib/constants.ts`: Brand contact constants, navigation items, and SVG logo fallback.
 - `src/lib/env.ts`: Zod-validated server environment configuration.
 - `src/lib/lead-schema.ts`: Shared Zod lead validation schema used by client and server.
@@ -109,6 +132,9 @@ flowchart TD
 - `src/styles.css`: Tailwind v4 imports, custom CSS variables, gradients, and utility classes.
 - `supabase/migrations/20260626_create_leads.sql`: `public.leads` table schema, RLS policies, and indexes.
 - `supabase/migrations/20260626_create_admins.sql`: `public.admins` table schema, RLS policies, and email index.
+- `supabase/migrations/20261230_create_offers.sql`: `public.offers` table schema, RLS policies, indexes, and `public.leads.offer_id` foreign key migration.
+- `supabase/migrations/20261230_create_gallery_images.sql`: `public.gallery_images` table schema, RLS policies, `muscle-flex-gallery` Storage bucket, and storage object policies.
+- `scripts/migrate-existing-gallery.mjs`: Idempotent script to upload and register the 7 existing static club photos into Supabase Storage and `public.gallery_images`.
 
 ## Tech Stack
 
@@ -122,12 +148,19 @@ flowchart TD
 
 SQL migrations are located in `supabase/migrations/`:
 
-1. **`public.leads`** (`supabase/migrations/20260626_create_leads.sql`):
-   - Columns: `id` (uuid PK), `full_name`, `email`, `phone`, `message`, `preferred_plan`, `source`, `utm_source`, `utm_medium`, `utm_campaign`, `page_url`, `referrer`, `status` (default `'new'`), `created_at`.
+1. **`public.leads`** (`supabase/migrations/20260626_create_leads.sql` + `supabase/migrations/20261230_create_offers.sql`):
+   - Columns: `id` (uuid PK), `full_name`, `email`, `phone`, `message`, `preferred_plan`, `offer_id` (nullable uuid FK -> `public.offers(id)` `ON DELETE SET NULL`), `source`, `utm_source`, `utm_medium`, `utm_campaign`, `page_url`, `referrer`, `status` (default `'new'`), `created_at`.
    - RLS enabled: `anon`/`public` select, insert, and update are denied; `authenticated` users with JWT `role = 'admin'` have full access. Server routes bypass RLS safely using the server-only `SUPABASE_SERVICE_ROLE_KEY`.
 2. **`public.admins`** (`supabase/migrations/20260626_create_admins.sql`):
    - Columns: `id` (uuid PK), `email` (unique), `password_hash`, `created_at`.
    - RLS enabled: `anon`/`public` access is denied; `authenticated` admins are permitted.
+3. **`public.offers`** (`supabase/migrations/20261230_create_offers.sql`):
+   - Columns: `id` (uuid PK), `title`, `description`, `category` (`'regular'`/`'festival'`), `discount_type` (`'percentage'`/`'fixed'`/`'benefit'`), `discount_value`, `benefit_description`, `start_at`, `expires_at`, `priority`, `is_enabled`, `created_at`, `updated_at`.
+   - RLS enabled: public `SELECT` allowed only when `is_enabled = true and now() >= start_at and now() < expires_at`; public mutations denied; authenticated admins permitted.
+4. **`public.gallery_images` & `muscle-flex-gallery` bucket** (`supabase/migrations/20261230_create_gallery_images.sql`):
+   - Columns: `id` (uuid PK), `title`, `description`, `image_url`, `storage_path`, `is_published` (default `true`), `display_order`, `created_at`, `updated_at`.
+   - RLS enabled: public `SELECT` allowed only when `is_published = true`; public mutations denied; authenticated admins permitted.
+   - Storage bucket `muscle-flex-gallery` configured as public read (5 MB max, `image/jpeg`, `image/png`, `image/webp`) with admin-only write/delete policies.
 
 ## Environment Variables
 
@@ -181,5 +214,3 @@ Configure these in your server environment (validated by `src/lib/env.ts`):
 - **Placeholder Links**: The Facebook icon link in `Footer.tsx` currently points to `#` (Instagram links to `https://www.instagram.com/muscleflexfc/`).
 - **Admin Cookie Flag**: `/api/admin/login` sets the `Secure` attribute on `admin_session`, so production deployments should run over HTTPS.
 - **Lovable Platform**: Build configuration uses `@lovable.dev/vite-tanstack-config`; see `AGENTS.md` for git history guidelines when syncing with Lovable.
-
-
